@@ -1,0 +1,81 @@
+import type {
+  LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
+} from '@mila/shared';
+
+export type { LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
+export type Mode = 'audio' | 'chat';
+/** Photo source: a URL from the API, or a bundled image in mock mode. */
+export type Img = string | number;
+
+export interface Card extends Omit<PublicProfileDto, 'photos'> {
+  photos: { id: string; url: Img }[];
+}
+export interface Catalog {
+  cities: { id: number; name: string }[];
+  prompts: { id: number; text: string }[];
+  interests: { id: number; slug: string; label: string }[];
+}
+export interface LiveSession extends Omit<LiveSessionDto, 'partner'> {
+  partner: Omit<LiveSessionDto['partner'], 'blurredPhotoUrl'> & { blurredPhotoUrl: Img | null };
+  revealedPhotoUrl?: Img;
+  endReason: 'completed' | 'ended' | null;
+  decisionDeadline: string | null;
+  iLiked: boolean;
+}
+export type LiveCurrent =
+  | { state: 'idle' }
+  | { state: 'timeout' }
+  | { state: 'queued'; mode: Mode; joinedAt: string }
+  | { state: 'session' | 'ended'; session: LiveSession };
+export interface ChatLine {
+  id: string;
+  clientMsgId: string;
+  body: string;
+  fromMe: boolean;
+  createdAt: string;
+}
+export interface Match extends Omit<MatchSummaryDto, 'partner'> {
+  partner: Omit<MatchSummaryDto['partner'], 'photoUrl'> & { photoUrl: Img | null };
+}
+
+export interface Backend {
+  startOtp(phone: string): Promise<{ devCode?: string }>;
+  verifyOtp(phone: string, code: string): Promise<TokenPair>;
+  restore(): Promise<boolean>;
+  logout(): Promise<void>;
+  me(): Promise<MeDto>;
+  catalog(): Promise<Catalog>;
+  legalVersions(): Promise<Record<'terms' | 'privacy' | 'guidelines', string>>;
+  ageCheck(birthDate: string): Promise<void>;
+  saveProfile(p: { firstName?: string; gender?: string; intent?: string; cityId?: number }): Promise<void>;
+  savePrompts(p: { promptId: number; answer: string }[]): Promise<void>;
+  saveInterests(ids: number[]): Promise<void>;
+  savePreferences(p: { showGenders?: string[]; ageMin?: number; ageMax?: number; intents?: string[]; cityIds?: number[] }): Promise<void>;
+  acceptConsents(): Promise<void>;
+  uploadPhoto(uri: string, position: number): Promise<void>;
+  candidates(cursor?: string | null): Promise<{ profiles: Card[]; nextCursor: string | null; limits: LimitsDto }>;
+  swipe(targetId: string, action: 'like' | 'pass', idempotencyKey: string): Promise<{ matched: boolean; matchId: string | null; remaining: number }>;
+  undo(): Promise<{ undoneTargetId: string }>;
+  matches(): Promise<Match[]>;
+  messages(matchId: string): Promise<MessageDto[]>;
+  send(matchId: string, clientMsgId: string, body: string): Promise<MessageDto>;
+  markRead(matchId: string): Promise<void>;
+  block(userId: string): Promise<void>;
+  report(p: { userId?: string; context: string; contextId?: string; reason: string }): Promise<void>;
+  setPaused(paused: boolean): Promise<void>;
+  deleteAccount(): Promise<void>;
+  grievance(p: { category: 'privacy' | 'safety' | 'account' | 'other'; message: string }): Promise<void>;
+  liveJoin(mode: Mode): Promise<void>;
+  liveLeaveQueue(mode: Mode): Promise<void>;
+  liveHeartbeat(): Promise<void>;
+  liveCurrent(): Promise<LiveCurrent>;
+  liveSession(id: string): Promise<LiveSession>;
+  liveLeave(id: string): Promise<void>;
+  liveSkip(id: string): Promise<void>;
+  liveLike(id: string): Promise<{ matched: boolean; matchId: string | null }>;
+  liveDecide(id: string, decision: 'continue' | 'pass'): Promise<{ matched: boolean | null; matchId?: string | null }>;
+  liveMessages(id: string, after?: string): Promise<ChatLine[]>;
+  liveSend(id: string, clientMsgId: string, body: string): Promise<ChatLine>;
+  /** Partner who is the other side of a match, for the match screen. */
+  findUserByMatch?(matchId: string): Promise<Match | undefined>;
+}

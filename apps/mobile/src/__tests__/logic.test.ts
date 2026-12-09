@@ -1,0 +1,34 @@
+import type { MeDto } from '@mila/shared';
+import { clock, digits, isIndianMobile, prettyPhone } from '../lib/format';
+import { nextOnboardingStep } from '../state/queries';
+
+const me = (p: Partial<MeDto>): MeDto => ({
+  userId: 'u', phone: '', status: 'active', role: 'user', ageCheck: 'passed',
+  profile: { firstName: 'A', age: 25, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: '2026-12-01' },
+  photos: [], prompts: [], interests: [], preferences: null, consentsCurrent: true, missing: [],
+  limits: { swipes: { used: 0, limit: 20 }, audio: { used: 0, limit: 5 }, chats: { used: 0, limit: 10 }, resetsAt: '' },
+  ...p,
+});
+
+describe('onboarding resume', () => {
+  it('follows the server: age → profile → prefs → consent → app', () => {
+    expect(nextOnboardingStep(me({ ageCheck: 'none', missing: ['age_check'] }))).toBe('/(onboarding)/age');
+    expect(nextOnboardingStep(me({ missing: ['photos', 'preferences'] }))).toBe('/(onboarding)/profile');
+    expect(nextOnboardingStep(me({ missing: ['city', 'preferences'] }))).toBe('/(onboarding)/prefs');
+    expect(nextOnboardingStep(me({ missing: ['consents'], consentsCurrent: false }))).toBe('/(onboarding)/consent');
+    expect(nextOnboardingStep(me({}))).toBeNull();
+  });
+});
+
+describe('format', () => {
+  it('phone input', () => {
+    expect(digits('+91 98470-12345')).toBe('9198470123');
+    expect(prettyPhone('9847012345')).toBe('98470 12345');
+    expect(isIndianMobile('9847012345')).toBe(true);
+    expect(isIndianMobile('1847012345')).toBe(false);
+  });
+  it('countdown never goes negative', () => {
+    expect(clock(61_000)).toBe('1:01');
+    expect(clock(-5)).toBe('0:00');
+  });
+});

@@ -1,0 +1,26 @@
+import { useQuery } from '@tanstack/react-query';
+import { backend } from '../api';
+
+export const qk = {
+  me: ['me'] as const,
+  catalog: ['catalog'] as const,
+  candidates: ['candidates'] as const,
+  matches: ['matches'] as const,
+  messages: (id: string) => ['messages', id] as const,
+  live: ['live', 'current'] as const,
+  session: (id: string) => ['live', 'session', id] as const,
+  liveLines: (id: string) => ['live', 'lines', id] as const,
+};
+
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => backend.me() });
+export const useCatalog = () => useQuery({ queryKey: qk.catalog, queryFn: () => backend.catalog(), staleTime: Infinity });
+
+/** Where onboarding should resume, from the server's view of what is missing. */
+export function nextOnboardingStep(me: Awaited<ReturnType<typeof backend.me>>): '/(onboarding)/age' | '/(onboarding)/profile' | '/(onboarding)/prefs' | '/(onboarding)/consent' | null {
+  const m = new Set(me.missing);
+  if (me.ageCheck !== 'passed' || m.has('age_check')) return '/(onboarding)/age';
+  if (['first_name', 'prompts', 'interests', 'photos'].some((k) => m.has(k))) return '/(onboarding)/profile';
+  if (['gender', 'intent', 'city', 'preferences'].some((k) => m.has(k))) return '/(onboarding)/prefs';
+  if (m.has('consents') || !me.consentsCurrent) return '/(onboarding)/consent';
+  return null;
+}

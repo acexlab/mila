@@ -11,3 +11,7 @@ onlyBuiltDependencies:
   - "@nestjs/core"
   - msgpackr-extract
   - protobufjs
+ignoredBuiltDependencies:
+  - "@parcel/watcher"
+  - "@firebase/util"
+  - "@scarf/scarf"

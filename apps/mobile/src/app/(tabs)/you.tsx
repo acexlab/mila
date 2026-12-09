@@ -1,0 +1,123 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError, backend } from '../../api';
+import { Icon } from '../../components/Icon';
+import { Sheet } from '../../components/Sheet';
+import { Button, Cell, Chip, Gradient, Group, IconTile, Input, Loading, Section, Switch, T } from '../../components/ui';
+import { intentLabel } from '../../lib/format';
+import { qk, useMe } from '../../state/queries';
+import { useSession } from '../../state/session';
+import { brand, font, useTheme } from '../../theme';
+
+type Cat = 'privacy' | 'safety' | 'account' | 'other';
+
+export default function You() {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const qc = useQueryClient();
+  const me = useMe();
+  const { signOut, ended } = useSession();
+  const [sheet, setSheet] = useState<'delete' | 'help' | null>(null);
+  const [confirm, setConfirm] = useState('');
+  const [cat, setCat] = useState<Cat>('safety');
+  const [msg, setMsg] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const pause = useMutation({
+    mutationFn: (p: boolean) => backend.setPaused(p),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.me }),
+  });
+  const del = useMutation({ mutationFn: () => backend.deleteAccount(), onSuccess: () => { setSheet(null); ended(); } });
+  const help = useMutation({ mutationFn: () => backend.grievance({ category: cat, message: msg.trim() }), onSuccess: () => { setSent(true); setMsg(''); } });
+
+  if (!me.data) return <Loading />;
+  const d = me.data;
+  const l = d.limits;
+  const paused = d.preferences?.paused ?? false;
+  const photo = d.photos.find((p) => p.state === 'approved') ?? d.photos[0];
+  return (
+    <>
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 28, gap: 18 }}>
+        <T v="large" accessibilityRole="header">You</T>
+        <Group style={{ padding: 18, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <View style={styles.av}>
+            {photo ? <Image source={{ uri: photo.thumbUrl || photo.url }} style={StyleSheet.absoluteFill} contentFit="cover" /> : (
+              <><Gradient colors={brand.grad} style={StyleSheet.absoluteFill} /><T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 26 }}>{d.profile.firstName?.[0]}</T></>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              <T v="title3">{d.profile.firstName}, {d.profile.age}</T>
+              {d.ageCheck === 'passed' ? <Icon name="verified" size={18} color={brand.blue} /> : null}
+            </View>
+            <T v="foot">{d.profile.city} · {intentLabel(d.profile.intent)}</T>
+          </View>
+          <Button kind="grey" compact title="Edit" style={{ paddingHorizontal: 4 }} onPress={() => router.push('/(onboarding)/profile')} />
+        </Group>
+
+        <Section title="Today">
+          <Group>
+            <Cell first label="Swipes left" value={`${Math.max(0, l.swipes.limit - l.swipes.used)} of ${l.swipes.limit}`} />
+            <Cell label="Audio matches left" value={`${Math.max(0, l.audio.limit - l.audio.used)} of ${l.audio.limit}`} />
+            <Cell label="Random chats left" value={`${Math.max(0, l.chats.limit - l.chats.used)} of ${l.chats.limit}`} />
+            <Cell label="Resets" value="Midnight IST" />
+          </Group>
+        </Section>
+
+        <Section title="Privacy and safety" foot={paused ? "You're hidden from Discover and Live. Chats stay open." : undefined}>
+          <Group>
+            <Cell first left={<IconTile name="sliders" bg={brand.tint} />} label="Preferences" onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} />
+            <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
+            <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
+          </Group>
+        </Section>
+        {pause.error ? <T v="foot" color={brand.red}>{ApiError.message(pause.error)}</T> : null}
+
+        <Group>
+          <Cell first center label="Sign Out" color={brand.tint} onPress={() => void signOut()} />
+        </Group>
+        <Group>
+          <Cell first center label="Delete Account" color={brand.red} onPress={() => { setConfirm(''); setSheet('delete'); }} />
+        </Group>
+        <T v="cap" style={{ textAlign: 'center' }}>MILA beta · Your phone number is encrypted and never shown to anyone.</T>
+      </ScrollView>
+
+      <Sheet open={sheet === 'delete'} onClose={() => setSheet(null)}>
+        <T v="title3" style={{ textAlign: 'center' }}>Delete your account?</T>
+        <T v="sub" style={{ textAlign: 'center' }}>Your profile disappears right away and your data is deleted within 30 days, except what the law requires us to keep. This can't be undone.</T>
+        <Input value={confirm} onChangeText={setConfirm} placeholder="Type DELETE to confirm" autoCapitalize="characters" accessibilityLabel="Type DELETE to confirm" />
+        {del.error ? <T v="foot" color={brand.red}>{ApiError.message(del.error)}</T> : null}
+        <Button kind="red" title="Delete My Account" disabled={confirm.trim() !== 'DELETE'} loading={del.isPending} onPress={() => del.mutate()} />
+        <Button kind="plain" title="Keep My Account" onPress={() => setSheet(null)} />
+      </Sheet>
+
+      <Sheet open={sheet === 'help'} onClose={() => setSheet(null)}>
+        <T v="title3" style={{ textAlign: 'center' }}>Help and grievances</T>
+        {sent ? (
+          <>
+            <T v="sub" style={{ textAlign: 'center' }}>Got it. Our grievance officer will review it and reply to you.</T>
+            <Button kind="grey" title="Done" onPress={() => setSheet(null)} />
+          </>
+        ) : (
+          <>
+            <T v="foot" style={{ textAlign: 'center' }}>Tell us what happened. A person reads every message.</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(['safety', 'privacy', 'account', 'other'] as Cat[]).map((k) => <Chip key={k} label={k[0]!.toUpperCase() + k.slice(1)} on={cat === k} onPress={() => setCat(k)} />)}
+            </View>
+            <Input value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder="At least 10 characters" style={{ minHeight: 110, paddingTop: 14, textAlignVertical: 'top' }} accessibilityLabel="Message" />
+            {help.error ? <T v="foot" color={brand.red}>{ApiError.message(help.error)}</T> : null}
+            <Button kind="warm" title="Send" disabled={msg.trim().length < 10} loading={help.isPending} onPress={() => help.mutate()} />
+          </>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  av: { width: 64, height: 64, borderRadius: 32, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#163A33' },
+});

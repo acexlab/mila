@@ -1,0 +1,120 @@
+import { useMutation } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { backend } from '../../../api';
+import { Icon, type IconName } from '../../../components/Icon';
+import { Gradient, Loading, PressScale, T } from '../../../components/ui';
+import { Ended } from '../../../features/live/Ended';
+import { useLiveSession, useNow } from '../../../features/live/useLive';
+import { ReportSheet } from '../../../features/safety/ReportSheet';
+import { clock } from '../../../lib/format';
+import { src } from '../../../lib/img';
+import { brand, font, useTheme } from '../../../theme';
+
+const ICE = ["What's a song you've had on repeat this week?", 'Best thattukada you know, and why?', 'Mountains in Munnar or beach in Varkala?', 'What did you want to be at age ten?', "What's the most Kerala thing about you?"];
+const C = 2 * Math.PI * 47;
+
+function Bar({ i, on }: { i: number; on: boolean }) {
+  const { reduceMotion } = useTheme();
+  const h = useSharedValue(0.2);
+  useEffect(() => {
+    h.set(on && !reduceMotion ? withDelay((i % 7) * 70, withRepeat(withTiming(0.4 + ((i * 37) % 60) / 100, { duration: 380 + (i % 5) * 90 }), -1, true)) : withTiming(0.15));
+  }, [h, i, on, reduceMotion]);
+  const s = useAnimatedStyle(() => ({ transform: [{ scaleY: h.value }] }));
+  return <Animated.View style={[styles.bar, s]} />;
+}
+
+function Ctl({ icon, label, on, red, onPress }: { icon: IconName; label: string; on?: boolean; red?: boolean; onPress: () => void }) {
+  return (
+    <PressScale onPress={onPress} scale={0.92} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} style={{ alignItems: 'center', gap: 6 }}>
+      <View style={[styles.ctl, { backgroundColor: red ? brand.red : on ? '#fff' : 'rgba(255,255,255,0.14)' }]}>
+        <Icon name={icon} size={26} color={on && !red ? brand.ink : '#fff'} />
+      </View>
+      <T v="cap" color="rgba(255,255,255,0.8)">{label}</T>
+    </PressScale>
+  );
+}
+
+/**
+ * One-minute audio match. The server owns the timer (endsAt) and the session state.
+ * Audio transport (LiveKit) plugs in via POST /v1/live/sessions/:id/token; never recorded, no egress.
+ */
+export default function Call() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const s = useLiveSession(id, 1000);
+  const now = useNow();
+  const [muted, setMuted] = useState(false);
+  const [speaker, setSpeaker] = useState(true);
+  const [ice, setIce] = useState(0);
+  const [report, setReport] = useState(false);
+  const leave = useMutation({ mutationFn: () => backend.liveLeave(id), onSuccess: () => void s.refetch() });
+  const d = s.data;
+
+  useEffect(() => {
+    if (d && (d.state === 'ended' || d.state === 'decided') && d.decisionDeadline) router.replace({ pathname: '/live/decide/[id]', params: { id } });
+  }, [d, id]);
+
+  if (!d) return <Loading />;
+  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline) return <Ended title="Call ended" />;
+  const active = d.state === 'active';
+  const total = 60_000;
+  const left = d.endsAt ? Math.max(0, Date.parse(d.endsAt) - now) : total;
+  const p = d.partner;
+  return (
+    <View style={{ flex: 1 }}>
+      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <View style={{ flex: 1, paddingTop: 62, paddingHorizontal: 20, gap: 14 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={styles.pill}><View style={[styles.dot, { backgroundColor: active ? brand.leaf : brand.warm1 }]} /><T v="foot" color="#fff">{active ? 'Live audio' : 'Connecting…'}</T></View>
+          <View style={styles.pill}><T v="foot" color="#fff">🔒 Not recorded</T></View>
+        </View>
+        <View style={styles.av}>
+          <View style={styles.avInner}>
+            {p.blurredPhotoUrl ? <Image source={src(p.blurredPhotoUrl)} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={typeof p.blurredPhotoUrl !== 'string' ? 40 : 0} /> : null}
+          </View>
+          <Svg viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+            <Defs><LinearGradient id="g1"><Stop offset="0" stopColor={brand.warm1} /><Stop offset="1" stopColor={brand.warm2} /></LinearGradient></Defs>
+            <Circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2.5" />
+            <Circle cx="50" cy="50" r="47" fill="none" stroke="url(#g1)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C}
+              strokeDashoffset={C * (1 - left / total)} transform="rotate(-90 50 50)" />
+          </Svg>
+        </View>
+        <View style={{ alignItems: 'center' }}>
+          <T color="#fff" style={{ fontFamily: font.display, fontSize: 30, lineHeight: 38 }}>{p.firstName}, {p.age}</T>
+          <T v="sub" color="rgba(255,255,255,0.7)">{p.city}{p.sharedInterests.length ? ` · Both into ${p.sharedInterests.slice(0, 2).join(', ')}` : ''}</T>
+        </View>
+        <T color="#fff" style={styles.timer} accessibilityLabel={`${Math.ceil(left / 1000)} seconds left`}>{clock(left)}</T>
+        <View style={styles.wave} accessibilityElementsHidden>{Array.from({ length: 28 }, (_, i) => <Bar key={i} i={i} on={active && !muted} />)}</View>
+        <View style={styles.ice}>
+          <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Icebreaker</T>
+          <T color="#fff" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 24 }}>{ICE[ice]}</T>
+          <PressScale onPress={() => setIce((i) => (i + 1) % ICE.length)} accessibilityRole="button"><T v="sub" color={brand.warm1}>Next question ›</T></PressScale>
+        </View>
+        <View style={styles.ctls}>
+          <Ctl icon={muted ? 'micoff' : 'mic'} label={muted ? 'Unmute' : 'Mute'} on={muted} onPress={() => setMuted((m) => !m)} />
+          <Ctl icon="spk" label="Speaker" on={speaker} onPress={() => setSpeaker((x) => !x)} />
+          <Ctl icon="flag" label="Report" onPress={() => setReport(true)} />
+          <Ctl icon="end" label="Leave" red onPress={() => leave.mutate()} />
+        </View>
+      </View>
+      <ReportSheet open={report} onClose={() => setReport(false)} context="audio" contextId={id} name={p.firstName} onDone={() => router.dismissTo('/(tabs)/live')} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', gap: 6, alignItems: 'center', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: 'rgba(255,255,255,0.12)' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  av: { width: 190, height: 190, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  avInner: { width: 168, height: 168, borderRadius: 84, overflow: 'hidden', backgroundColor: '#163A33' },
+  timer: { fontFamily: font.displayHeavy, fontSize: 44, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  wave: { flexDirection: 'row', height: 40, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  bar: { width: 4, height: 40, borderRadius: 2, backgroundColor: brand.stampLike },
+  ice: { borderRadius: 18, padding: 16, gap: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
+  ctls: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 'auto', marginBottom: 40 },
+  ctl: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
+});

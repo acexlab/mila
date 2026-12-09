@@ -1,0 +1,110 @@
+import { useMutation } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError, backend, type Mode } from '../../api';
+import { Icon } from '../../components/Icon';
+import { Gradient, LiveDot, Pill, PressScale, T } from '../../components/ui';
+import { intentLabel } from '../../lib/format';
+import { useCatalog, useMe } from '../../state/queries';
+import { brand, font, radius, useTheme } from '../../theme';
+
+function WaveBar({ i }: { i: number }) {
+  const { reduceMotion } = useTheme();
+  const h = useSharedValue(0.3);
+  useEffect(() => {
+    if (!reduceMotion) h.set(withDelay(i * 120, withRepeat(withTiming(1, { duration: 520 + i * 60 }), -1, true)));
+  }, [h, i, reduceMotion]);
+  const s = useAnimatedStyle(() => ({ transform: [{ scaleY: 0.3 + 0.7 * h.value }] }));
+  return <Animated.View style={[styles.wbar, s]} />;
+}
+
+export default function Live() {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const me = useMe();
+  const cat = useCatalog();
+  const [err, setErr] = useState<string | null>(null);
+  const join = useMutation({
+    mutationFn: (mode: Mode) => backend.liveJoin(mode),
+    onSuccess: (_r, mode) => router.push({ pathname: '/live/queue', params: { mode } }),
+    onError: (e) => setErr(ApiError.message(e)),
+  });
+  const l = me.data?.limits;
+  const p = me.data?.preferences;
+  const show = !p ? '' : p.showGenders.length > 1 ? 'Everyone' : p.showGenders[0] === 'man' ? 'Men' : 'Women';
+  const area = p?.cityIds.map((id) => cat.data?.cities.find((x) => x.id === id)?.name).filter(Boolean).join(', ') || 'Kerala';
+  const paused = p?.paused;
+
+  return (
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T v="large" accessibilityRole="header">Live</T>
+        <Pill><LiveDot /><T v="foot" color={c.label}>Verified adults only</T></Pill>
+      </View>
+      <Pressable onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} style={[styles.prefline, { backgroundColor: c.elev }]} accessibilityRole="button">
+        <View style={[styles.ico, { backgroundColor: c.fill }]}><Icon name="sliders" size={18} color={c.label} /></View>
+        <View style={{ flex: 1 }}>
+          <T v="headline" style={{ fontSize: 15 }}>Matching you with</T>
+          <T v="foot">{show} · {p?.ageMin}–{p?.ageMax} · {area} · {intentLabel(me.data?.profile.intent)}</T>
+        </View>
+        <T color={c.label3} style={{ fontSize: 22 }}>›</T>
+      </Pressable>
+      {paused ? <T v="foot" color={brand.red}>Your profile is paused. Unpause it in You to use Live.</T> : null}
+
+      <PressScale disabled={join.isPending || paused} onPress={() => { setErr(null); join.mutate('audio'); }} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join audio match">
+        <Gradient radial colors={brand.audioTile} style={StyleSheet.absoluteFill} />
+        <View style={styles.meta}>
+          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="mic" size={14} color="#fff" /><T v="cap" color="#fff">Audio</T></View>
+          <T v="cap" color="rgba(255,255,255,0.8)">{l ? `${Math.max(0, l.audio.limit - l.audio.used)} of ${l.audio.limit} left today` : ' '}</T>
+        </View>
+        <View style={styles.wave}>{Array.from({ length: 6 }, (_, i) => <WaveBar key={i} i={i} />)}</View>
+        <View style={{ gap: 6 }}>
+          <T color="#fff" style={styles.tileTitle}>Join audio match</T>
+          <T v="sub" color="rgba(255,255,255,0.8)">A one-minute voice call with someone the algorithm thinks you'll click with.</T>
+        </View>
+        <View style={[styles.go, { backgroundColor: '#fff' }]}><T v="headline" color={brand.ink} style={{ fontSize: 15 }}>Join now</T><Icon name="skip" size={16} color={brand.ink} /></View>
+      </PressScale>
+
+      <PressScale disabled={join.isPending || paused} onPress={() => { setErr(null); join.mutate('chat'); }} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join random chat">
+        <Gradient colors={brand.chatTile} style={StyleSheet.absoluteFill} />
+        <View style={styles.meta}>
+          <T v="cap" color="#fff">Text</T>
+          <T v="cap" color="rgba(255,255,255,0.85)">{l ? `${Math.max(0, l.chats.limit - l.chats.used)} of ${l.chats.limit} left · 5-minute session` : '5-minute session'}</T>
+        </View>
+        <View style={{ gap: 6, alignItems: 'flex-start' }}>
+          {['hey! 👋', 'ok, biryani or puttu?', 'biryani obviously'].map((b, i) => (
+            <View key={b} style={[styles.bubble, i === 1 && { alignSelf: 'flex-end', backgroundColor: 'rgba(255,255,255,0.95)' }]}>
+              <T v="foot" color={i === 1 ? brand.warm2 : '#fff'}>{b}</T>
+            </View>
+          ))}
+        </View>
+        <View style={{ gap: 6 }}>
+          <T color="#fff" style={styles.tileTitle}>Join random chat</T>
+          <T v="sub" color="rgba(255,255,255,0.88)">Chat with one compatible stranger. Keep talking only if you both want to.</T>
+        </View>
+        <View style={[styles.go, { backgroundColor: brand.ink }]}><T v="headline" color="#fff" style={{ fontSize: 15 }}>Start chatting</T><Icon name="skip" size={16} color="#fff" /></View>
+      </PressScale>
+
+      {err ? <T v="foot" color={brand.red}>{err}</T> : null}
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 4 }}>
+        <View style={[styles.ico, { backgroundColor: c.fill }]}><Icon name="shield" size={18} color={c.label2} /></View>
+        <T v="foot" style={{ flex: 1 }}>Verified adults only. Photos stay blurred until you both continue. Calls are never recorded.</T>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  prefline: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.group },
+  ico: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tile: { minHeight: 250, borderRadius: radius.tile, overflow: 'hidden', padding: 20, gap: 16, justifyContent: 'space-between' },
+  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tileTitle: { fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: -0.6, lineHeight: 32 },
+  go: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+  wave: { flexDirection: 'row', gap: 5, alignItems: 'center', height: 44 },
+  wbar: { width: 6, height: 44, borderRadius: 3, backgroundColor: brand.stampLike },
+  bubble: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(255,255,255,0.22)' },
+});
