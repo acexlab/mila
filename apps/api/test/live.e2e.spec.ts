@@ -183,6 +183,18 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
     expect(await matcher.tick('chat', 1)).toBe(0);
   });
 
+  it('a Live report can name only the session: the server resolves the anonymous partner', async () => {
+    const { a, b, sessionId } = await pairChat();
+    await ctx.http.post('/v1/reports').set(a.auth).send({ context: 'random_chat', contextId: sessionId, reason: 'harassment' }).expect(201);
+    expect(await ctx.prisma.block.count({ where: { blockerId: a.userId, blockedId: b.userId } })).toBe(1);
+    expect(await ctx.prisma.liveSession.findUniqueOrThrow({ where: { id: sessionId } })).toMatchObject({ endReason: 'reported' });
+    // Not a participant: looks like any missing session.
+    const c = await man();
+    await ctx.http.post('/v1/reports').set(c.auth).send({ context: 'random_chat', contextId: sessionId, reason: 'other' }).expect(404);
+    // Outside Live, userId stays required.
+    await ctx.http.post('/v1/reports').set(a.auth).send({ context: 'profile', reason: 'other' }).expect(400);
+  });
+
   it('kill switch drains the queue', async () => {
     const a = await man();
     await join(a, 'chat').expect(200);

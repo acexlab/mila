@@ -54,7 +54,15 @@ export class SafetyService {
   }
 
   /** A report always also blocks, captures evidence, and runs the auto-moderation rules. */
-  async report(userId: string, b: ReportInput) {
+  /** The other participant of a Live session the caller was in. Never returned to the client. */
+  private async livePartner(userId: string, sessionId?: string): Promise<string> {
+    const s = sessionId ? await this.prisma.liveSession.findUnique({ where: { id: sessionId }, select: { userLo: true, userHi: true } }) : null;
+    if (!s || (s.userLo !== userId && s.userHi !== userId)) throw notFound('Session not found');
+    return s.userLo === userId ? s.userHi : s.userLo;
+  }
+
+  async report(userId: string, input: ReportInput) {
+    const b = { ...input, userId: input.userId ?? (await this.livePartner(userId, input.contextId)) };
     if (userId === b.userId) throw new AppError('VALIDATION_FAILED', "You can't report yourself");
     const target = await this.prisma.user.findUnique({ where: { id: b.userId }, select: { id: true } });
     if (!target) throw notFound('User not found');
@@ -88,7 +96,7 @@ export class SafetyService {
     return { reportId, blocked: true };
   }
 
-  private async captureEvidence(tx: Tx, reportId: string, reporterId: string, b: ReportInput) {
+  private async captureEvidence(tx: Tx, reportId: string, reporterId: string, b: ReportInput & { userId: string }) {
     const p = await tx.profile.findUnique({
       where: { userId: b.userId },
       include: { user: { select: { prompts: { include: { prompt: true } } } } },

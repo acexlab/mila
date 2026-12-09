@@ -129,13 +129,21 @@ export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 
 // ---------- safety ----------
 export const blockSchema = z.object({ userId: uuid });
-export const reportSchema = z.object({
-  userId: uuid,
-  context: z.enum(ReportContext),
-  contextId: uuid.optional(),
-  reason: z.enum(ReportReason),
-  details: z.string().trim().max(1000).optional(),
-});
+/**
+ * Live partners stay anonymous until a match, so a Live report may omit userId and name the
+ * session instead; the server resolves the other participant.
+ */
+export const reportSchema = z
+  .object({
+    userId: uuid.optional(),
+    context: z.enum(ReportContext),
+    contextId: uuid.optional(),
+    reason: z.enum(ReportReason),
+    details: z.string().trim().max(1000).optional(),
+  })
+  .refine((r) => r.userId || (r.contextId && (r.context === 'audio' || r.context === 'random_chat')), {
+    message: 'userId is required unless reporting a Live session',
+  });
 export type ReportInput = z.infer<typeof reportSchema>;
 
 export const grievanceSchema = z.object({
