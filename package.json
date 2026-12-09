@@ -1,0 +1,20 @@
+{
+  "name": "mila",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "infra:up": "docker compose -f infra/docker-compose.yml --env-file infra/.env up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml --env-file infra/.env down",
+    "dev:api": "pnpm --filter @mila/api dev",
+    "dev:worker": "pnpm --filter @mila/api dev:worker",
+    "dev:mobile": "pnpm --filter @mila/mobile start",
+    "db:migrate": "pnpm --filter @mila/api prisma:migrate",
+    "db:seed": "pnpm --filter @mila/api seed && pnpm --filter @mila/api seed:dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}

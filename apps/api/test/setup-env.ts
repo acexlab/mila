@@ -1,0 +1,19 @@
+// Test environment. Uses the mila_test database and Redis db 15. Never point this at real data.
+process.env.NODE_ENV = 'test';
+process.env.LOG_LEVEL = 'silent';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgresql://mila:mila@localhost:5432/mila_test';
+process.env.DIRECT_DATABASE_URL = process.env.DATABASE_URL;
+process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/15';
+process.env.JWT_ACCESS_SECRET = 'test-secret-test-secret-test-secret-123456';
+process.env.OTP_PEPPER = 'test-pepper-test-pepper-test-pepper-1234';
+process.env.PHONE_HASH_KEY = Buffer.alloc(32, 1).toString('base64');
+process.env.PHONE_ENC_KEYS = `1:${Buffer.alloc(32, 2).toString('base64')},2:${Buffer.alloc(32, 3).toString('base64')}`;
+process.env.PHONE_ENC_ACTIVE_VERSION = '2';
+process.env.AUTH_PROVIDERS = 'otp,firebase';
+process.env.FIREBASE_PROJECT_ID = 'mila-test';
+process.env.DEV_OTP_ECHO = 'true';
+process.env.APP_CHECK_ENFORCE = 'false';
+process.env.STORAGE_DRIVER = 'local';
+process.env.LOCAL_STORAGE_DIR = '/tmp/mila-test-storage';
+process.env.MEDIA_SIGNING_SECRET = 'test-media-secret-test-media-secret-1234';
+process.env.CORS_ORIGINS = 'http://localhost:8081';

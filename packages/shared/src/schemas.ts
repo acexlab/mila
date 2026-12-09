@@ -1,0 +1,248 @@
+import { z } from 'zod';
+import {
+  ConsentDoc, Gender, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
+  SwipeAction,
+} from './enums';
+
+// ---------- primitives ----------
+/** Indian mobile numbers only for the Kerala launch. */
+export const phoneE164 = z
+  .string()
+  .trim()
+  .regex(/^\+91[6-9]\d{9}$/, 'Enter a valid Indian mobile number');
+export const uuid = z.string().uuid();
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+// ---------- auth ----------
+export const otpStartSchema = z.object({ phone: phoneE164 });
+export const otpVerifySchema = z.object({
+  phone: phoneE164,
+  code: z.string().regex(/^\d{6}$/),
+  deviceId: z.string().min(8).max(128),
+  platform: z.enum(Platform),
+});
+export const firebaseLoginSchema = z.object({
+  idToken: z.string().min(20).max(4096),
+  deviceId: z.string().min(8).max(128),
+  platform: z.enum(Platform),
+});
+export const refreshSchema = z.object({ refreshToken: z.string().min(20).max(256) });
+export type OtpStartInput = z.infer<typeof otpStartSchema>;
+export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
+export type FirebaseLoginInput = z.infer<typeof firebaseLoginSchema>;
+export type RefreshInput = z.infer<typeof refreshSchema>;
+
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: string;
+  isNewUser: boolean;
+}
+
+// ---------- age check ----------
+export const ageCheckStartSchema = z.object({ birthDate: isoDate });
+export type AgeCheckStartInput = z.infer<typeof ageCheckStartSchema>;
+
+// ---------- profile ----------
+export const firstName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .regex(/^[\p{L}][\p{L} .'-]*$/u, 'Letters only');
+export const profilePatchSchema = z
+  .object({
+    firstName: firstName.optional(),
+    gender: z.enum(Gender).optional(),
+    intent: z.enum(Intent).optional(),
+    cityId: z.number().int().positive().optional(),
+    bio: z.string().trim().max(300).nullable().optional(),
+  })
+  .strict();
+export type ProfilePatchInput = z.infer<typeof profilePatchSchema>;
+
+export const promptsPutSchema = z.object({
+  prompts: z
+    .array(z.object({ promptId: z.number().int().positive(), answer: z.string().trim().min(1).max(150) }))
+    .min(1)
+    .max(3)
+    .refine((a) => new Set(a.map((p) => p.promptId)).size === a.length, 'Each prompt once'),
+});
+export type PromptsPutInput = z.infer<typeof promptsPutSchema>;
+
+export const interestsPutSchema = z.object({
+  interestIds: z
+    .array(z.number().int().positive())
+    .min(3)
+    .max(6)
+    .refine((a) => new Set(a).size === a.length, 'No duplicates'),
+});
+export type InterestsPutInput = z.infer<typeof interestsPutSchema>;
+
+export const preferencesPatchSchema = z
+  .object({
+    showGenders: z.array(z.enum(Gender)).min(1).optional(),
+    ageMin: z.number().int().min(18).max(99).optional(),
+    ageMax: z.number().int().min(18).max(99).optional(),
+    intents: z.array(z.enum(Intent)).optional(),
+    cityIds: z.array(z.number().int().positive()).max(20).optional(),
+  })
+  .strict()
+  .refine((p) => p.ageMin === undefined || p.ageMax === undefined || p.ageMin <= p.ageMax, {
+    message: 'ageMin must be ≤ ageMax',
+  });
+export type PreferencesPatchInput = z.infer<typeof preferencesPatchSchema>;
+
+export const consentsPostSchema = z.object({
+  consents: z
+    .array(z.object({ doc: z.enum(ConsentDoc), version: z.string().min(1).max(20) }))
+    .min(1)
+    .max(3),
+});
+export type ConsentsPostInput = z.infer<typeof consentsPostSchema>;
+
+export const pushTokenSchema = z.object({ token: z.string().min(10).max(4096), platform: z.enum(Platform) });
+
+// ---------- photos ----------
+export const photoUploadUrlSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
+  position: z.number().int().min(0).max(5),
+});
+export type PhotoUploadUrlInput = z.infer<typeof photoUploadUrlSchema>;
+export const photoOrderSchema = z.object({
+  photoIds: z.array(uuid).min(1).max(6).refine((a) => new Set(a).size === a.length, 'No duplicates'),
+});
+
+// ---------- discover ----------
+export const swipeSchema = z.object({ targetId: uuid, action: z.enum(SwipeAction) });
+export type SwipeInput = z.infer<typeof swipeSchema>;
+
+// ---------- live ----------
+export const liveModeParam = z.enum(LiveMode);
+export const liveDecisionSchema = z.object({ decision: z.enum(LiveDecision) });
+export const liveChatSendSchema = z.object({ clientMsgId: uuid, body: z.string().trim().min(1).max(500) });
+
+// ---------- matches / chat ----------
+export const sendMessageSchema = z.object({ clientMsgId: uuid, body: z.string().trim().min(1).max(2000) });
+export type SendMessageInput = z.infer<typeof sendMessageSchema>;
+
+// ---------- safety ----------
+export const blockSchema = z.object({ userId: uuid });
+export const reportSchema = z.object({
+  userId: uuid,
+  context: z.enum(ReportContext),
+  contextId: uuid.optional(),
+  reason: z.enum(ReportReason),
+  details: z.string().trim().max(1000).optional(),
+});
+export type ReportInput = z.infer<typeof reportSchema>;
+
+export const grievanceSchema = z.object({
+  category: z.enum(['privacy', 'safety', 'account', 'other']),
+  message: z.string().trim().min(10).max(2000),
+});
+
+// ---------- response DTOs (shapes only; the API builds them explicitly) ----------
+export interface PhotoDto {
+  id: string;
+  position: number;
+  url: string; // short-lived signed URL
+  thumbUrl: string;
+}
+export interface OwnPhotoDto extends PhotoDto {
+  state: 'pending' | 'approved' | 'rejected';
+}
+export interface PromptAnswerDto {
+  promptId: number;
+  question: string;
+  answer: string;
+}
+export interface InterestDto {
+  id: number;
+  slug: string;
+  label: string;
+}
+/** What another user may see. Never phone, birth date, exact location or decisions. */
+export interface PublicProfileDto {
+  userId: string;
+  firstName: string;
+  age: number;
+  city: string;
+  intent: (typeof Intent)[number];
+  verified: boolean;
+  photos: PhotoDto[];
+  prompts: PromptAnswerDto[];
+  interests: InterestDto[];
+  sharedInterestIds: number[];
+}
+/** Live modes: blurred photo only, no prompts until matched. */
+export interface LivePartnerDto {
+  firstName: string;
+  age: number;
+  city: string;
+  blurredPhotoUrl: string | null;
+  sharedInterests: string[];
+}
+export interface LimitsDto {
+  swipes: { used: number; limit: number };
+  audio: { used: number; limit: number };
+  chats: { used: number; limit: number };
+  resetsAt: string;
+}
+export interface MeDto {
+  userId: string;
+  phone: string; // owner only
+  status: string;
+  role: string;
+  ageCheck: 'none' | 'pending' | 'passed' | 'failed' | 'manual_review';
+  profile: {
+    firstName: string | null;
+    age: number | null;
+    gender: string | null;
+    intent: string | null;
+    cityId: number | null;
+    city: string | null;
+    bio: string | null;
+    completedAt: string | null;
+  };
+  photos: OwnPhotoDto[];
+  prompts: PromptAnswerDto[];
+  interests: InterestDto[];
+  preferences: {
+    showGenders: string[];
+    ageMin: number;
+    ageMax: number;
+    intents: string[];
+    cityIds: number[];
+    paused: boolean;
+  } | null;
+  consentsCurrent: boolean;
+  missing: string[];
+  limits: LimitsDto;
+}
+export interface MatchSummaryDto {
+  matchId: string;
+  source: (typeof MatchSource)[number];
+  createdAt: string;
+  partner: { userId: string; firstName: string; age: number; photoUrl: string | null };
+  lastMessage: { body: string; fromMe: boolean; at: string } | null;
+  unread: number;
+}
+export interface MessageDto {
+  id: string;
+  clientMsgId: string;
+  fromMe: boolean;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+export interface LiveSessionDto {
+  sessionId: string;
+  mode: (typeof LiveMode)[number];
+  state: string;
+  endsAt: string | null;
+  partner: LivePartnerDto;
+  myDecision: string | null;
+  matchId: string | null;
+}
