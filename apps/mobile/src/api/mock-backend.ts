@@ -203,6 +203,8 @@ export const mockBackend: Backend = {
       state.session.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
     }
   },
+  /** Demo mode has no audio server: the call screen shows a simulated waveform instead. */
+  liveAudioToken: async () => null,
   async liveSkip() {
     state.session = null;
   },
