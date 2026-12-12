@@ -71,6 +71,8 @@ export interface Backend {
   liveCurrent(): Promise<LiveCurrent>;
   liveSession(id: string): Promise<LiveSession>;
   liveLeave(id: string): Promise<void>;
+  /** Short-lived LiveKit grant for an audio session (audio-only, never recorded). null = no audio server (mock mode). */
+  liveAudioToken(id: string): Promise<{ url: string; token: string; room: string } | null>;
   liveSkip(id: string): Promise<void>;
   liveLike(id: string): Promise<{ matched: boolean; matchId: string | null }>;
   liveDecide(id: string, decision: 'continue' | 'pass'): Promise<{ matched: boolean | null; matchId?: string | null }>;

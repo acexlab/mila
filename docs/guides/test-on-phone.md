@@ -17,7 +17,7 @@ To install a newer build, repeat the steps. It updates the app in place.
 ## What the demo can and cannot do
 
 - Works: onboarding, Discover swiping, matches and chat, the Live queue and random chat, the You tab, all with sample data.
-- Not real: nothing reaches a server, no other person is on the other end, and audio match does not use the microphone yet (task L03m).
+- Not real: nothing reaches a server and no other person is on the other end. Audio match asks for the microphone but plays a simulated call, because real audio needs the server and LiveKit.
 
 ## Safety notes
 

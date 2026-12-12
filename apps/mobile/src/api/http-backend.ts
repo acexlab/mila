@@ -72,6 +72,7 @@ export const httpBackend: Backend = {
   liveCurrent: () => api('/v1/live/current'),
   liveSession: (id) => api(`/v1/live/sessions/${id}`),
   liveLeave: async (id) => void (await api(`/v1/live/sessions/${id}/leave`, { method: 'POST' })),
+  liveAudioToken: (id) => api(`/v1/live/sessions/${id}/token`, { method: 'POST' }),
   liveSkip: async (id) => void (await api(`/v1/live/sessions/${id}/skip`, { method: 'POST' })),
   liveLike: (id) => api(`/v1/live/sessions/${id}/like`, { method: 'POST' }),
   liveDecide: (id, decision) => api(`/v1/live/sessions/${id}/decision`, { method: 'POST', body: { decision } }),
