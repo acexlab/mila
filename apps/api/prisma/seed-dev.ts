@@ -8,6 +8,7 @@
  *   +91 99990 00001  Nikhil (man, looking for women)  — 30 people already liked him
  *   +91 99990 00002  Anjali (woman, looking for men)
  */
+import '../src/config/load-env-file';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import sharp from 'sharp';

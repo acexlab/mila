@@ -253,4 +253,9 @@ export interface LiveSessionDto {
   partner: LivePartnerDto;
   myDecision: string | null;
   matchId: string | null;
+  /** Only present once there is a match. */
+  revealedPhotoUrl?: string | null;
+  endReason: 'completed' | 'ended' | null;
+  decisionDeadline: string | null;
+  iLiked: boolean;
 }

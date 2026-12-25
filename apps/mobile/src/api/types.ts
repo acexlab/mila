@@ -15,12 +15,9 @@ export interface Catalog {
   prompts: { id: number; text: string }[];
   interests: { id: number; slug: string; label: string }[];
 }
-export interface LiveSession extends Omit<LiveSessionDto, 'partner'> {
+export interface LiveSession extends Omit<LiveSessionDto, 'partner' | 'revealedPhotoUrl'> {
   partner: Omit<LiveSessionDto['partner'], 'blurredPhotoUrl'> & { blurredPhotoUrl: Img | null };
-  revealedPhotoUrl?: Img;
-  endReason: 'completed' | 'ended' | null;
-  decisionDeadline: string | null;
-  iLiked: boolean;
+  revealedPhotoUrl?: Img | null;
 }
 export type LiveCurrent =
   | { state: 'idle' }

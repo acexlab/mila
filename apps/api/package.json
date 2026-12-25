@@ -9,19 +9,22 @@
     "dev": "nest start --watch",
     "dev:worker": "nest start --watch --entryFile src/worker",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\"",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
-    "seed:dev": "node -r @swc-node/register prisma/seed-dev.ts"
+    "seed:dev": "node -r @swc-node/register prisma/seed-dev.ts",
+    "bots": "node -r @swc-node/register scripts/bots.ts",
+    "e2e:audio": "node -r @swc-node/register scripts/audio-e2e.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "devDependencies": {
+    "@livekit/rtc-node": "1.2.4",
     "@nestjs/cli": "^11.0.24",
     "@nestjs/testing": "^11.2.12",
     "@swc-node/register": "^1.12.1",
