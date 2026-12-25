@@ -56,7 +56,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>MILA demo</title>
-<meta name="claude:search" content="Clickable phone app demo of MILA, a dating app. Sign in with any number and code, swipe profiles, try a one-minute audio match and a random chat, and message matches. Calls and people are simulated on this page. iPhone style, light and dark.">
+<meta name="claude:search" content="Clickable phone app demo of MILA, a dating app. Create an account by answering personal questions, or sign in with any number and code. Swipe profiles ranked by those answers, try a one-minute audio match and a random chat, and message matches. Calls and people are simulated on this page. iPhone style, light and dark.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <style>${read('web.css')}</style>
 </head>
