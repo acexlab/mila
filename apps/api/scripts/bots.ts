@@ -8,7 +8,7 @@
  */
 import { ageFromBirthDate } from '@mila/shared';
 import { parseArgs } from 'node:util';
-import { compatible, fromHash, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
+import { compatible, fromHash, pairScore, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
 import { likeBack, replyInMatches } from './bot-social';
 import { LiveBot } from './live-bot';
 import { API, openTooling, seedPhone, type Tooling } from './tooling';
@@ -57,7 +57,7 @@ async function loadBots(t: Tooling, offset: number, count: number): Promise<Bot[
   for (let n = offset; n < offset + count; n++) {
     const u = await t.prisma.user.findUnique({
       where: { phoneHash: t.phones.hash(seedPhone(n)) },
-      include: { profile: { include: { city: true } }, preferences: true, interests: true },
+      include: { profile: { include: { city: true } }, preferences: true, interests: true, matchAnswers: true },
     });
     const p = u?.profile;
     if (!u || !p?.birthDate || !p.gender || !p.intent || !p.city || !u.preferences) continue;
@@ -68,6 +68,10 @@ async function loadBots(t: Tooling, offset: number, count: number): Promise<Bot[
         age: ageFromBirthDate(p.birthDate.toISOString().slice(0, 10)), ageMin: u.preferences.ageMin, ageMax: u.preferences.ageMax,
         intent: p.intent, intents: u.preferences.intents, cityId: p.city.id, cityIds: u.preferences.cityIds,
         interests: u.interests.map((i) => i.interestId), joinedAt: 0,
+        match: {
+          answers: Object.fromEntries(u.matchAnswers.map((a) => [a.questionId, a.optionIds])),
+          priorities: u.matchAnswers.filter((a) => a.priority).map((a) => a.questionId),
+        },
       },
     });
   }
@@ -141,7 +145,10 @@ async function main() {
         if (Date.now() - person.joinedAt < PATIENCE_MS) continue;
         if (Date.now() - (sentAt.get(person.userId) ?? 0) < 8000) continue; // one is already on the way
         const met = new Set(await t.redis.client.smembers(recentKey(person.userId)));
-        const fits = bots.filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket, Date.now()));
+        const at = Date.now();
+        const fits = bots
+          .filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket, at))
+          .sort((a, b) => pairScore(person, { ...b.ticket, joinedAt: at }, at) - pairScore(person, { ...a.ticket, joinedAt: at }, at));
         const bot = fits.find((b) => !met.has(b.id)) ?? fits[0];
         if (!bot) continue;
         // Few bots, many test calls: forget the 24 h "just met" rule between this bot and this tester.

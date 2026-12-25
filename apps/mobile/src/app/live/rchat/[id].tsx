@@ -104,7 +104,7 @@ export default function RandomChat() {
         ListHeaderComponent={
           <View style={[styles.ice, { backgroundColor: c.elev }]}>
             <T v="cap" color={brand.tint} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Icebreaker</T>
-            <T v="headline">Biryani or puttu for dinner? Defend your answer.</T>
+            <T v="headline">{p.icebreakers[0] ? `${p.icebreakers[0].line}. ${p.icebreakers[0].ask}` : 'Biryani or puttu for dinner? Defend your answer.'}</T>
           </View>
         }
         renderItem={({ item }) => <Bubble line={item} />}

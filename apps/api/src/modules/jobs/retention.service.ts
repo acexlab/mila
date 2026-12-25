@@ -38,6 +38,8 @@ export class RetentionService {
         this.prisma.profilePhoto.deleteMany({ where: { userId: id } }),
         this.prisma.profilePrompt.deleteMany({ where: { userId: id } }),
         this.prisma.userInterest.deleteMany({ where: { userId: id } }),
+        this.prisma.matchAnswer.deleteMany({ where: { userId: id } }),
+        this.prisma.privateAnswerConsent.deleteMany({ where: { userId: id } }), // takes the private answers with it
         this.prisma.preference.deleteMany({ where: { userId: id } }),
         this.prisma.profile.deleteMany({ where: { userId: id } }),
         this.prisma.message.updateMany({ where: { senderId: id }, data: { body: '', status: 'removed' } }),

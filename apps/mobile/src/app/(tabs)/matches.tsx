@@ -62,7 +62,7 @@ export default function Matches() {
                     {m.lastMessage ? <T v="cap">{timeAgo(m.lastMessage.at)}</T> : null}
                   </View>
                   <T v="foot" numberOfLines={1} color={m.unread ? c.label : c.label2} style={m.unread ? { fontFamily: font.semibold } : undefined}>
-                    {m.lastMessage ? `${m.lastMessage.fromMe ? 'You: ' : ''}${m.lastMessage.body}` : 'Say hi 👋'}
+                    {m.lastMessage ? `${m.lastMessage.fromMe ? 'You: ' : ''}${m.lastMessage.body}` : m.commonGround[0] ?? 'Say hi 👋'}
                   </T>
                 </View>
                 {m.unread ? <View style={styles.dot} /> : null}

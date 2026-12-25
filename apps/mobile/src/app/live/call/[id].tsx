@@ -10,6 +10,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { backend, MOCK } from '../../../api';
 import { Icon, type IconName } from '../../../components/Icon';
 import { Glow, Loading, PressScale, T } from '../../../components/ui';
+import { CommonGround } from '../../../features/questions/CommonGround';
 import { Ended } from '../../../features/live/Ended';
 import { PartnerLevel } from '../../../features/live/audio/PartnerLevel';
 import { useAudioCall } from '../../../features/live/audio/useAudioCall';
@@ -98,6 +99,8 @@ export default function Call() {
       ? <Ended title="You left the call" sub="After the full minute, you can both choose to keep in touch." />
       : <Ended title="They left the call" sub="It happens. Plenty more people to meet." />;
   }
+  // Questions made from what these two have in common come first.
+  const starters = [...d.partner.icebreakers.map((x) => `${x.line}. ${x.ask}`), ...ICE];
   const active = d.state === 'active';
   const total = 60_000;
   const left = d.endsAt ? Math.min(total, Math.max(0, Date.parse(d.endsAt) - now)) : total;
@@ -125,6 +128,7 @@ export default function Call() {
           <View style={{ alignItems: 'center' }}>
             <T color="#fff" style={{ fontFamily: font.display, fontSize: 30, lineHeight: 38 }}>{p.firstName}, {p.age}</T>
             <T v="sub" color="rgba(255,255,255,0.7)">{p.city}{p.sharedInterests.length ? ` · Both into ${p.sharedInterests.slice(0, 2).join(', ')}` : ''}</T>
+            {p.commonGround.length ? <View style={{ marginTop: 6 }}><CommonGround lines={p.commonGround} color="#fff" limit={1} /></View> : null}
           </View>
           <T color="#fff" style={styles.timer} accessibilityLabel={`${Math.ceil(left / 1000)} seconds left`}>{clock(left)}</T>
           <View style={styles.wave} accessibilityElementsHidden>{Array.from({ length: 28 }, (_, i) => (audio.available ? <LevelBar key={i} i={i} level={level} /> : <Bar key={i} i={i} on={active && !muted} />))}</View>
@@ -135,8 +139,8 @@ export default function Call() {
           {audio.status === 'failed' ? <T v="foot" color={brand.warm1} style={{ textAlign: 'center' }}>We couldn't connect the audio. Check your internet; no call is used if it never connects.</T> : null}
           <View style={styles.ice}>
             <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Icebreaker</T>
-            <T color="#fff" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 24 }}>{ICE[ice]}</T>
-            <PressScale onPress={() => setIce((i) => (i + 1) % ICE.length)} accessibilityRole="button"><T v="sub" color={brand.warm1}>Next question ›</T></PressScale>
+            <T color="#fff" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 24 }}>{starters[ice % starters.length]}</T>
+            <PressScale onPress={() => setIce((i) => i + 1)} accessibilityRole="button"><T v="sub" color={brand.warm1}>Next question ›</T></PressScale>
           </View>
         </ScrollView>
         <View style={[styles.ctls, { marginBottom: Math.max(insets.bottom, 10) + (tight ? 4 : 14) }]}>

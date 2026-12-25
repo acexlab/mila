@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { MOCK_PHOTOS } from '../../api/mock-backend';
+import { demo, MOCK_PHOTOS } from '../../api/mock-backend';
 import { Bottom, Button, Gradient, T, Wordmark } from '../../components/ui';
 import { type as ts, useTheme } from '../../theme';
 
@@ -27,8 +27,8 @@ export default function Welcome() {
         </Animated.View>
       </View>
       <Bottom>
-        <Button kind="warm" title="Create Account" onPress={() => router.push('/(auth)/phone')} />
-        <Button kind="plain" title="Sign In" textColor="#fff" onPress={() => router.push('/(auth)/phone')} />
+        <Button kind="warm" title="Create Account" onPress={() => { demo.signUp = true; router.push('/(auth)/phone'); }} />
+        <Button kind="plain" title="Sign In" textColor="#fff" onPress={() => { demo.signUp = false; router.push('/(auth)/phone'); }} />
         <T v="cap" color="rgba(255,255,255,0.6)" style={{ textAlign: 'center', ...ts.cap }}>For verified adults 18 and over.</T>
       </Bottom>
     </View>

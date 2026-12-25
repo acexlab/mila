@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import type { Card } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Gradient, T } from '../../components/ui';
+import { CommonGround } from '../questions/CommonGround';
 import { intentLabel } from '../../lib/format';
 import { src } from '../../lib/img';
 import { brand, font, radius } from '../../theme';
@@ -22,7 +23,7 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
   const prompt = card.prompts[0];
   const shared = new Set(card.sharedInterestIds);
   // What you share comes first and stands out.
-  const tags = [...card.interests].sort((a, b) => Number(shared.has(b.id)) - Number(shared.has(a.id))).slice(0, 3);
+  const tags = [...card.interests].sort((a, b) => Number(shared.has(b.id)) - Number(shared.has(a.id))).slice(0, card.commonGround.length ? 2 : 3);
   return (
     <View style={styles.card}>
       {s?.kind === 'photo' ? (
@@ -62,6 +63,7 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
           <Icon name="pin" size={14} color="rgba(255,255,255,0.85)" />
           <T v="sub" color="rgba(255,255,255,0.85)">{card.city} · {intentLabel(card.intent)}</T>
         </View>
+        {card.commonGround.length ? <View style={{ marginTop: 6, marginRight: 52 }}><CommonGround lines={card.commonGround} color="#fff" limit={1} /></View> : null}
         {tags.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginRight: 52 }}>
             {tags.map((t) => (

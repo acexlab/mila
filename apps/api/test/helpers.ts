@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import sharp from 'sharp';
 import request from 'supertest';
-import { LEGAL_VERSIONS } from '@mila/shared';
+import { LEGAL_VERSIONS, PRIVATE_ANSWERS_CONSENT_VERSION } from '@mila/shared';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap';
 import { loadEnv } from '../src/config/env';
@@ -123,6 +123,9 @@ export interface UserSpec {
   interests?: string[];
   name?: string;
   photos?: number;
+  answers?: Record<string, string>;
+  priorities?: string[];
+  privateAnswers?: Record<string, string>;
 }
 
 /** Fast path: an eligible, completed user written straight to the DB, plus a real session. */
@@ -147,6 +150,14 @@ export async function makeUser(ctx: Ctx, spec: UserSpec = {}) {
       intents: [], cityIds: (spec.cityPrefs ?? []).map(cityId),
     },
   });
+  await ctx.prisma.matchAnswer.createMany({
+    data: Object.entries(spec.answers ?? {}).map(([questionId, o]) => ({ userId: u.userId, questionId, optionIds: [o], priority: !!spec.priorities?.includes(questionId) })),
+  });
+  if (spec.privateAnswers) {
+    await ctx.prisma.privateAnswerConsent.create({
+      data: { userId: u.userId, version: PRIVATE_ANSWERS_CONSENT_VERSION, answers: { create: Object.entries(spec.privateAnswers).map(([questionId, o]) => ({ questionId, optionIds: [o] })) } },
+    });
+  }
   for (const [doc, version] of Object.entries(LEGAL_VERSIONS)) {
     await ctx.prisma.consent.create({ data: { id: newId(), userId: u.userId, doc: doc as 'terms', version } });
   }

@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Button, Cell, Chip, Gradient, Group, IconTile, Input, Loading, Section, Switch, T } from '../../components/ui';
 import { intentLabel } from '../../lib/format';
-import { qk, useMe } from '../../state/queries';
+import { qk, useMatchAnswers, useMe } from '../../state/queries';
 import { useSession } from '../../state/session';
 import { brand, font, useTheme } from '../../theme';
 
@@ -20,6 +20,7 @@ export default function You() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const me = useMe();
+  const mine = useMatchAnswers();
   const { signOut, ended } = useSession();
   const [sheet, setSheet] = useState<'delete' | 'help' | 'data' | null>(null);
   const [confirm, setConfirm] = useState('');
@@ -85,6 +86,8 @@ export default function You() {
         <Section title="Privacy and safety" foot={paused ? "You're hidden from Discover and Live. Chats stay open." : undefined}>
           <Group>
             <Cell first left={<IconTile name="sliders" bg={brand.tint} />} label="Preferences" onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} />
+            <Cell left={<IconTile name="heart" bg={brand.warm2} />} label="Your answers" value={mine.data && !Object.keys(mine.data.answers).length ? 'Answer now' : undefined} onPress={() => router.push({ pathname: '/(onboarding)/questions', params: { edit: '1' } })} />
+            <Cell left={<IconTile name="lock" bg={brand.ink2} />} label="Private answers" onPress={() => router.push({ pathname: '/(onboarding)/private', params: { edit: '1' } })} />
             <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
             <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
             <Cell left={<IconTile name="shield" bg={brand.tint} />} label="Download my data" onPress={() => setSheet('data')} />

@@ -11,10 +11,11 @@ const me = (p: Partial<MeDto>): MeDto => ({
 });
 
 describe('onboarding resume', () => {
-  it('follows the server: age → profile → prefs → consent → app', () => {
+  it('follows the server: age → profile → prefs → questions → consent → app', () => {
     expect(nextOnboardingStep(me({ ageCheck: 'none', missing: ['age_check'] }))).toBe('/(onboarding)/age');
     expect(nextOnboardingStep(me({ missing: ['photos', 'preferences'] }))).toBe('/(onboarding)/profile');
     expect(nextOnboardingStep(me({ missing: ['city', 'preferences'] }))).toBe('/(onboarding)/prefs');
+    expect(nextOnboardingStep(me({ missing: ['questions', 'consents'], consentsCurrent: false }))).toBe('/(onboarding)/questions');
     expect(nextOnboardingStep(me({ missing: ['consents'], consentsCurrent: false }))).toBe('/(onboarding)/consent');
     expect(nextOnboardingStep(me({}))).toBeNull();
   });

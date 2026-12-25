@@ -63,6 +63,12 @@ export default function Chat() {
             <View style={styles.av}>{m?.partner.photoUrl ? <Image source={src(m.partner.photoUrl)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
             <T v="headline">{name}{m ? `, ${m.partner.age}` : ''}</T>
             <T v="foot" style={{ textAlign: 'center', maxWidth: 260 }}>Keep it kind. Never share money or OTPs. Phone numbers are hidden automatically.</T>
+            {m && msgs.data?.length === 0 ? m.icebreakers.slice(0, 3).map((x) => (
+              <Pressable key={x.line} onPress={() => setText(x.ask)} accessibilityRole="button" accessibilityHint="Puts the question in your message" style={[styles.starter, { backgroundColor: c.elev }]}>
+                <T v="foot">{x.line}</T>
+                <T v="headline">{x.ask}</T>
+              </Pressable>
+            )) : null}
           </View>
         }
         renderItem={({ item }) => <Bubble line={item} />}
@@ -76,5 +82,6 @@ export default function Chat() {
 }
 
 const styles = StyleSheet.create({
+  starter: { alignSelf: 'stretch', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   av: { width: 84, height: 84, borderRadius: 42, overflow: 'hidden', backgroundColor: '#163A33' },
 });

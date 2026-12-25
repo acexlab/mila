@@ -1,5 +1,5 @@
 import type {
-  LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
+  LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
 } from '@mila/shared';
 
 export type { LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
@@ -86,4 +86,10 @@ export interface Backend {
   liveSend(id: string, clientMsgId: string, body: string): Promise<ChatLine>;
   /** Partner who is the other side of a match, for the match screen. */
   findUserByMatch?(matchId: string): Promise<Match | undefined>;
+  /** The person's own sign-up answers. */
+  matchAnswers(): Promise<MatchAnswersDto>;
+  saveMatchAnswers(b: MatchAnswersPutInput): Promise<void>;
+  /** Saving records the consent the person just gave; deleting withdraws it. */
+  savePrivateAnswers(answers: MatchAnswersPutInput['answers']): Promise<void>;
+  deletePrivateAnswers(): Promise<void>;
 }

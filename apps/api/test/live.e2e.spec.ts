@@ -40,7 +40,7 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
 
   it('random chat: pairs two compatible people, partner DTO is blurred-only, quota consumed at start', async () => {
     const { a, dto } = await pairChat();
-    expect(dto.partner).toEqual({ firstName: 'Meera', age: 26, city: 'Kochi', blurredPhotoUrl: expect.stringContaining('blur.jpg'), sharedInterests: expect.arrayContaining(['Music', 'Cinema']) });
+    expect(dto.partner).toEqual({ firstName: 'Meera', age: 26, city: 'Kochi', blurredPhotoUrl: expect.stringContaining('blur.jpg'), sharedInterests: expect.arrayContaining(['Music', 'Cinema']), commonGround: [], icebreakers: [] });
     expect(JSON.stringify(dto)).not.toMatch(/display\.jpg|thumb\.jpg|phone|birth/);
     expect(dto.state).toBe('active');
     const usage = await ctx.prisma.dailyUsage.findFirst({ where: { userId: a.userId } });

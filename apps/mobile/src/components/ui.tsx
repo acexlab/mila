@@ -165,7 +165,7 @@ export function LiveDot() {
   );
 }
 
-export function Progress({ step, of = 5 }: { step: number; of?: number }) {
+export function Progress({ step, of = 6 }: { step: number; of?: number }) {
   const { c } = useTheme();
   const w = useSharedValue(0);
   useEffect(() => {
@@ -173,7 +173,7 @@ export function Progress({ step, of = 5 }: { step: number; of?: number }) {
   }, [step, of, w]);
   const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: w.value }] }));
   return (
-    <View style={{ height: 4, borderRadius: 2, backgroundColor: c.fill, overflow: 'hidden' }} accessibilityLabel={`Step ${step} of ${of}`}>
+    <View style={{ height: 4, borderRadius: 2, backgroundColor: c.fill, overflow: 'hidden' }} accessibilityLabel={`Step ${Math.ceil(step)} of ${of}`}>
       <Animated.View style={[{ height: 4, width: '100%', transformOrigin: 'left' }, bar]}>
         <LinearGradient colors={brand.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       </Animated.View>
