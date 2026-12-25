@@ -2,7 +2,7 @@ import { newId } from '../src/common/ids';
 import { createApp, makeUser, resetDb, type Ctx } from './helpers';
 
 const ids = (body: { profiles: { userId: string }[] }) => body.profiles.map((p) => p.userId);
-const swipe = (ctx: Ctx, auth: object, targetId: string, action = 'like') =>
+const swipe = (ctx: Ctx, auth: Record<string, string>, targetId: string, action = 'like') =>
   ctx.http.post('/v1/discover/swipes').set(auth).set('Idempotency-Key', `k-${newId()}`).send({ targetId, action });
 
 describe('D01 quotas, D02 candidates, D03 swipes, C02 chat, S01 safety', () => {

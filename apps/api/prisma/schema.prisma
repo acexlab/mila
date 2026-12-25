@@ -206,6 +206,7 @@ model User {
   reportsMade     Report[]          @relation("Reporter")
   reportsReceived Report[]          @relation("Reported")
   grievances      Grievance[]
+  exports         DataExport[]
 
   @@index([status, lastActiveAt(sort: Desc)])
   @@map("users")
@@ -673,6 +674,23 @@ model Grievance {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("grievances")
+}
+
+/// A person's own data as JSON. The file and this row are deleted 24 h after it is ready.
+/// SQL adds: status check, one pending export per user.
+model DataExport {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  status     String    @default("pending")
+  storageKey String?   @map("storage_key")
+  attempts   Int       @default(0)
+  readyAt    DateTime? @map("ready_at") @db.Timestamptz(6)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("data_exports")
 }
 
 // ---------------------------------------------------------------- platform

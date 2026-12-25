@@ -1,5 +1,5 @@
 import { newId } from '../src/common/ids';
-import { createApp, makeUser, resetDb, type Ctx } from './helpers';
+import { bearer, createApp, login, makeUser, resetDb, type Ctx } from './helpers';
 
 /** F04/F05/F06: database rules are enforced by Postgres itself, plus idempotency. */
 describe('database constraints and idempotency', () => {
@@ -88,5 +88,19 @@ describe('database constraints and idempotency', () => {
     const r3 = await send(b.userId, 'pass').expect(409);
     expect(r3.body.error.code).toBe('IDEMPOTENCY_CONFLICT');
     await ctx.http.post('/v1/discover/swipes').set(a.auth).send({ targetId: b.userId, action: 'like' }).expect(400);
+  });
+});
+
+describe('global rate limit', () => {
+  let ctx: Ctx;
+  beforeAll(async () => (ctx = await createApp()));
+  afterAll(async () => ctx.app.close());
+
+  it('counts signed-in people separately when they share one IP address', async () => {
+    await resetDb(ctx);
+    const [a, b] = [await login(ctx), await login(ctx)];
+    await ctx.redis.client.set(`rl:global:user:${a.userId}`, 300, 'EX', 60);
+    await ctx.http.get('/v1/me').set(bearer(a.access)).expect(429);
+    await ctx.http.get('/v1/me').set(bearer(b.access)).expect(200);
   });
 });

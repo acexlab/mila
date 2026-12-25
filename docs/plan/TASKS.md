@@ -41,7 +41,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Prisma module, Redis module, idempotency interceptor (header `Idempotency-Key`, stores response, replays on retry, 409 on different body), outbox writer + BullMQ publisher worker, audit service, guards listed in BACKEND.md §3.
   Done when: tests show a retried POST returns the identical response and does not run twice.
 
-- [ ] **F07 CI**
+- [x] **F07 CI**
   `.github/workflows/ci.yml`: install, lint, typecheck, unit tests, API e2e tests against service containers (postgres, redis).
   Done when: workflow passes on a PR.
 
@@ -71,7 +71,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Endpoints in BACKEND.md §5. zod DTOs in `packages/shared`. `GET /v1/me` returns own data + limits left today. `completed_at` set when name, DOB, gender, intent, city, ≥1 prompt, 3–6 interests, preferences, consents and ≥2 approved photos exist.
   Done when: tests for validation and completion logic; `/v1/me` never returns phone to anyone but the owner.
 
-- [ ] **P03 Data rights and retention (India DPDP Act 2023)**  — PARTIAL (2026-12-09 rebuild): server: delete + 30-day purge, retention jobs, grievances. Data export not built yet.
+- [x] **P03 Data rights and retention (India DPDP Act 2023)**
   Consents store doc + version + timestamp + IP; `GET /v1/legal/current` returns current versions; app must re-ask when a version changes. `POST /v1/me/consents/withdraw` (withdrawing terms/privacy = start account deletion). `POST /v1/me/export` → async job builds a JSON of everything we hold about the user → 24 h signed download URL. `POST /v1/me/grievances {category, message}` stored with status and a 30-day due date, visible in admin. Nightly retention jobs for every row in DATABASE.md §6.
   Done when: export contains own data only and never another user's phone/DOB/decisions; each retention job has a test with backdated rows.
 
@@ -79,7 +79,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Signed upload, BullMQ processing job (EXIF strip, resize, thumb, blurred variant), ImageModerationProvider mock, states, signed GET URLs, reorder, delete.
   Done when: test proves EXIF GPS removed; unapproved photos never appear in any other user's response; blurred variant generated.
 
-- [ ] **T01 Dev seed + bot users**  — PARTIAL (2026-12-09 rebuild): seed done; bot users wait for L01 bots.
+- [x] **T01 Dev seed + bot users**
   `pnpm --filter @mila/api seed:dev` creates 200 fake users across the 4 cities with varied gender, age, intent, interests, preferences and 2–6 approved photos (generated placeholder portraits run through the real photo pipeline; never real people's photos). `pnpm --filter @mila/api bots -- --mode audio --count 50` runs fake clients that join the live queue and heartbeat. Dev only: refuses to run when NODE_ENV=production.
   Done when: Discover returns candidates for a fresh account; 50 bots pair with each other.
 
@@ -119,7 +119,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   List, cursor messages, send with client_msg_id, read receipts, unmatch, block enforcement, text filter on first 20 messages.
   Done when: blocked users get no delivery and no error that reveals the block.
 
-- [ ] **C03 Push notifications**  — PARTIAL (2026-12-09 rebuild): push service is a safe-payload stub; FCM sending not wired.
+- [ ] **C03 Push notifications**  — PARTIAL (2026-12-25): the server sends through FCM once `FIREBASE_PROJECT_ID` is set. The app still has to ask for permission and register its token (needs the Firebase project).
   Token registration, outbox → FCM. Payloads contain no names or message text ("You have a new message").
   Done when: unit tests on payload content; manual test on one device.
 
@@ -140,7 +140,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   States and transitions in DATABASE.md; server-only transitions; decision window; mutual continue → match; reveal real photos only after match.
   Done when: duplicate/late/out-of-order decision requests can't create two matches or change a closed session.
 
-- [ ] **L03 LiveKit audio**  — PARTIAL (2026-12-09 rebuild): server side done (tokens, webhook, timeouts, quota on start). Mobile audio transport (LiveKit RN) not built.
+- [ ] **L03 LiveKit audio**  — PARTIAL (2026-12-25): works end to end on a real LiveKit server with two test clients (`e2e:audio`, also in CI). Needs the check on two real phones.
   Room create (no recording/egress), audio-only tokens (2 min TTL), webhook signature check, start on both joined, 15 s connect timeout, delayed end job, quota consumed only on start.
   Done when: integration test with livekit dev server; failed connects use no quota.
 
@@ -148,7 +148,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Socket messaging, filter, persistence, 5 min timer, skip, early like, end → decision.
   Done when: filtered messages never reach the partner; skip ends the session for both.
 
-- [ ] **M05 Live UI**  — PARTIAL (2026-12-09 rebuild): all Live screens built and wired; real audio needs the LiveKit RN client (see L03).
+- [ ] **M05 Live UI**  — PARTIAL (2026-12-25): all screens and LiveKit audio are built. Needs the check on two real phones.
   Live tab tiles, preference line, matching radar screen, found card, audio call screen (LiveKit RN SDK, mic permission flow, waveform from audio level, timer ring, icebreakers, mute/speaker/report/leave), decision screen with unblur, random chat screen (session bar, like, skip, end) — as in prototype-v3. Handle app backgrounding: leaving the app during a call ends it after 10 s.
   Done when: two real phones complete an audio match and a random chat end to end against staging.
 
@@ -170,7 +170,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
 - [ ] **H01 Observability + alerts**: OpenTelemetry traces, Sentry (API + mobile, with PII scrubbing), metrics: queue wait, pairing rate, connect success, match rate, report rate. Alerts that notify ace: API error rate, p95 latency, DB CPU/connections, failed jobs, outbox backlog, OTP spend, spike in reports.
 - [ ] **H02 Security pass**: tests for IDOR on every `:id` route, photo URL leakage from Live/Discover, rate-limit bypass, JWT tampering, admin privilege escalation. `pnpm audit` clean of high/critical. Add secret scanning (gitleaks) and dependency scanning to CI. Work through the OWASP ASVS level 2 checklist and record results in `docs/security/asvs.md`. An external penetration test happens before public launch (ace arranges).
 - [ ] **H03 Load tests** (k6): swipe quota under concurrency, matcher with 1,000 queued users, chat fan-out.
-- [ ] **H04 Beta deploy (Oracle Free + Supabase + Cloudflare + Firebase)**  (BACKEND.md §13)
+- [ ] **H04 Beta deploy (Oracle Free + Supabase + Cloudflare + Firebase)**  (BACKEND.md §13)  — PARTIAL (2026-12-25): `infra/beta/` runs a staging server with fake people (docs/guides/go-online.md). Still open for real users: Supabase + RLS, R2, Cloudflare Tunnel + WAF, Firebase, encrypted backups + restore drill.
   `infra/beta/`: multi-arch Dockerfiles (ARM64), docker-compose for api, worker, redis, livekit, caddy, cloudflared; cloud-init/bootstrap script for the Oracle VM (Docker, unattended-upgrades, SSH key only, host firewall with only LiveKit ports open); deploy script (build → push to GitHub Container Registry → pull on VM → `prisma migrate deploy` via DIRECT_DATABASE_URL → restart). Supabase: Data API off, RLS on every table with no policies (migration). R2 private bucket + presigned URLs. Cloudflare: Tunnel for `api.<domain>`, WAF managed rules + rate-limit rule on `/v1/auth/*`, DNS-only records for LiveKit/TURN. LiveKit config with TURN/TLS. Secrets only in a root-owned `.env` on the VM (never in git), listed in `infra/beta/SECRETS.md` by name only. Nightly encrypted `pg_dump` to R2 + documented restore drill. Uptime check.
   Done when: two phones on mobile data (not Wi-Fi) complete an audio call through TURN; API port is unreachable except via Cloudflare; anon key cannot read any table; restore drill done.
 - [ ] **H06 Incident and breach response**: `docs/security/incident-runbook.md`: severity levels, who does what, how to revoke all sessions, rotate keys and disable modes via kill switches, evidence preservation, and DPDP breach notification to the Data Protection Board and affected users. Run one tabletop drill on staging.

@@ -21,7 +21,7 @@ export function ProfileSheet({ card, open, onClose, onLike, onPass, onReport }: 
       )).slice(0, 1)}
       <View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <T style={{ fontFamily: font.display, fontSize: 30 }}>{card.firstName}, {card.age}</T>
+          <T style={{ fontFamily: font.display, fontSize: 30, lineHeight: 36 }}>{card.firstName}, {card.age}</T>
           {card.verified ? <Icon name="verified" size={22} color={brand.blue} /> : null}
         </View>
         <T v="sub">{card.city} · {intentLabel(card.intent)}</T>

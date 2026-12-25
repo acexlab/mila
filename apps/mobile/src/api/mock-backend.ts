@@ -36,6 +36,11 @@ const toCard = (p: P): Card => ({
   interests: p.tags.map(byLabel),
   sharedInterestIds: p.tags.filter((t) => MY_INTERESTS.some((m) => m.label === t)).map((t) => byLabel(t).id),
 });
+/** A copy, like a fresh API response. Returning the live object would hide changes from React Query. */
+const snapshot = (s: LiveSession & { lines: ChatLine[] }): LiveSession => {
+  const { lines: _lines, ...rest } = s;
+  return { ...rest, partner: { ...s.partner } };
+};
 const person = (id: string) => PEOPLE.find((p) => uid(p.id) === id || p.id === id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString();
@@ -44,6 +49,7 @@ const id = () => `mock-${Date.now()}-${seq++}`;
 
 const state = {
   swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null,
+  photos: [] as MeDto['photos'],
   matches: [] as (Match & { msgs: MessageDto[] })[],
   queue: null as null | { mode: Mode; joinedAt: number; with: string },
   session: null as null | (LiveSession & { lines: ChatLine[] }),
@@ -89,7 +95,7 @@ export const mockBackend: Backend = {
     return {
       userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: 'passed',
       profile: { firstName: 'Nikhil', age: 27, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: now() },
-      photos: [], prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }],
+      photos: state.photos, prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }],
       interests: MY_INTERESTS, preferences: { showGenders: ['woman'], ageMin: 22, ageMax: 30, intents: ['long_term'], cityIds: [1], paused: state.paused },
       consentsCurrent: true, missing: [], limits: limits(),
     };
@@ -106,7 +112,10 @@ export const mockBackend: Backend = {
   saveInterests: async () => wait(150),
   savePreferences: async () => wait(150),
   acceptConsents: async () => wait(150),
-  uploadPhoto: async () => wait(400),
+  async uploadPhoto(uri, position) {
+    await wait(400);
+    state.photos = [...state.photos.filter((p) => p.position !== position), { id: id(), position, state: 'approved' as const, url: uri, thumbUrl: uri }];
+  },
   async candidates() {
     await wait(250);
     return { profiles: state.feed.map((p) => toCard(person(p))), nextCursor: null, limits: limits() };
@@ -129,7 +138,7 @@ export const mockBackend: Backend = {
     return { undoneTargetId: uid(t) };
   },
   matches: async () => state.matches.map(({ msgs: _m, ...m }) => m),
-  messages: async (mid) => state.matches.find((m) => m.matchId === mid)?.msgs ?? [],
+  messages: async (mid) => [...(state.matches.find((m) => m.matchId === mid)?.msgs ?? [])],
   async send(mid, clientMsgId, body) {
     const m = state.matches.find((x) => x.matchId === mid)!;
     const msg: MessageDto = { id: id(), clientMsgId, fromMe: true, body, status: 'sent', createdAt: now() };
@@ -182,7 +191,7 @@ export const mockBackend: Backend = {
         s.endReason = 'completed';
         s.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
       }
-      return { state: s.state === 'active' ? 'session' : 'ended', session: s };
+      return { state: s.state === 'active' ? 'session' : 'ended', session: snapshot(s) };
     }
     return { state: 'idle' };
   },
@@ -194,15 +203,16 @@ export const mockBackend: Backend = {
     }
     await this.liveCurrent();
     if (!state.session) throw new ApiError(404, 'NOT_FOUND', 'Session not found', false, 'mock');
-    return state.session;
+    return snapshot(state.session);
   },
   async liveLeave() {
     if (state.session) {
       state.session.state = 'ended';
-      state.session.endReason = 'completed';
-      state.session.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
+      state.session.endReason = 'ended'; // like the server: only a finished session opens the decision
     }
   },
+  /** Demo mode has no audio server: the call screen shows a simulated waveform instead. */
+  liveAudioToken: async () => null,
   async liveSkip() {
     state.session = null;
   },
@@ -215,6 +225,13 @@ export const mockBackend: Backend = {
     s.revealedPhotoUrl = MOCK_PHOTOS[p.id];
     s.state = 'decided';
     return { matched: true, matchId: s.matchId };
+  },
+  // Demo mode holds no data, so there is nothing to download.
+  async requestExport() {
+    throw new ApiError(404, 'NOT_FOUND', "The demo doesn't store any data about you.", false, 'mock');
+  },
+  async exportStatus() {
+    return { status: 'none', downloadUrl: null, expiresAt: null };
   },
   async liveDecide(_id, decision) {
     const s = state.session!;
@@ -230,7 +247,7 @@ export const mockBackend: Backend = {
   },
   async liveMessages(_id, after) {
     const lines = state.session?.lines ?? [];
-    return after ? lines.filter((l) => l.createdAt > after) : lines;
+    return after ? lines.filter((l) => l.createdAt > after) : [...lines];
   },
   async liveSend(_id, clientMsgId, body) {
     const s = state.session!;

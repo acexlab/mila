@@ -101,6 +101,9 @@ export const consentsPostSchema = z.object({
 });
 export type ConsentsPostInput = z.infer<typeof consentsPostSchema>;
 
+/** Withdrawing either one starts account deletion. */
+export const consentWithdrawSchema = z.object({ doc: z.enum(['terms', 'privacy']) });
+
 export const pushTokenSchema = z.object({ token: z.string().min(10).max(4096), platform: z.enum(Platform) });
 
 // ---------- photos ----------
@@ -253,4 +256,9 @@ export interface LiveSessionDto {
   partner: LivePartnerDto;
   myDecision: string | null;
   matchId: string | null;
+  /** Only present once there is a match. */
+  revealedPhotoUrl?: string | null;
+  endReason: 'completed' | 'ended' | null;
+  decisionDeadline: string | null;
+  iLiked: boolean;
 }

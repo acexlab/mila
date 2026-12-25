@@ -156,7 +156,7 @@ export class LiveSessionsService {
       endReason: s.endReason === 'completed' ? 'completed' : s.endReason ? 'ended' : null,
       decisionDeadline: s.decisionDeadline?.toISOString() ?? null,
       iLiked: s.participants.find((x) => x.userId === userId)?.liked ?? false,
-    } as LiveSessionDto;
+    };
   }
 
   /** Polling fallback for the app: what is my live state right now? */

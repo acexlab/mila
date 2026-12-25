@@ -50,7 +50,7 @@ export default function Chat() {
   const name = m?.partner.firstName ?? '';
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <NavBar title={name} sub={m ? `Matched via ${m.source === 'swipe' ? 'swipe' : m.source === 'audio' ? 'audio match' : 'random chat'}` : undefined} back="Matches"
+      <NavBar title={name} sub={m ? `Matched via ${m.source === 'swipe' ? 'swipe' : m.source === 'audio' ? 'audio match' : 'random chat'}` : undefined} back="Matches" onBack={() => router.dismissTo('/(tabs)/matches')}
         right={<Pressable onPress={() => setReport(true)} hitSlop={10} accessibilityLabel="Report or block" style={{ padding: 8 }}><Icon name="more" size={24} color={brand.tint} /></Pressable>} />
       <FlatList
         ref={list}

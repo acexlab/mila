@@ -41,7 +41,14 @@ export default function RandomChat() {
     onError: (e) => setErr(ApiError.message(e)),
   });
   const like = useMutation({ mutationFn: () => backend.liveLike(id), onSuccess: () => void s.refetch() });
-  const skip = useMutation({ mutationFn: () => backend.liveSkip(id), onSuccess: () => router.dismissTo('/(tabs)/live') });
+  const skip = useMutation({
+    mutationFn: async () => {
+      await backend.liveSkip(id);
+      await backend.liveJoin('chat');
+    },
+    onSuccess: () => router.replace({ pathname: '/live/queue', params: { mode: 'chat' } }),
+    onError: () => router.dismissTo('/(tabs)/live'), // no chats left today, or the chat had just ended
+  });
   const end = useMutation({ mutationFn: () => backend.liveLeave(id), onSuccess: () => void s.refetch() });
   const d = s.data;
 
@@ -56,7 +63,11 @@ export default function RandomChat() {
   }, [d, id, qc]);
 
   if (!d) return <Loading />;
-  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline && !d.matchId) return <Ended title="Chat ended" sub="They left the chat. Plenty more people to meet." />;
+  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline && !d.matchId) {
+    return end.isSuccess
+      ? <Ended title="You ended the chat" sub="Next time, tap Like before you go if you want to keep in touch." />
+      : <Ended title="Chat ended" sub="They left the chat. Plenty more people to meet." />;
+  }
   const left = d.endsAt ? Date.parse(d.endsAt) - now : 300_000;
   const p = d.partner;
   const submit = () => {

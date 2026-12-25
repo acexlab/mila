@@ -14,8 +14,8 @@ export default function Welcome() {
     <View style={{ flex: 1, backgroundColor: '#0B1C19' }}>
       <StatusBar style="light" />
       <Image source={MOCK_PHOTOS.hero} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      <Gradient radial colors={['rgba(5,12,10,0.2)', 'rgba(5,12,10,0.1)', 'rgba(5,12,10,0.92)']} locations={[0, 0.35, 0.72]} style={StyleSheet.absoluteFill} />
-      <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 20, gap: 14, paddingBottom: 8 }}>
+      <Gradient radial colors={['rgba(5,12,10,0.12)', 'rgba(5,12,10,0.5)', 'rgba(5,12,10,0.94)']} locations={[0.1, 0.45, 0.78]} style={StyleSheet.absoluteFill} />
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 20, gap: 14, paddingBottom: 18 }}>
         <Animated.View entering={enter(0)}><Wordmark size={44} /></Animated.View>
         <Animated.View entering={enter(1)}>
           <T v="hero" color="#fff" style={{ fontSize: 46, lineHeight: 46 }} accessibilityRole="header">{'Swipe.\nTalk.\nSay hi.'}</T>
