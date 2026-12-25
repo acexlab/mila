@@ -218,6 +218,13 @@ export const mockBackend: Backend = {
     s.state = 'decided';
     return { matched: true, matchId: s.matchId };
   },
+  // Demo mode holds no data, so there is nothing to download.
+  async requestExport() {
+    throw new ApiError(404, 'NOT_FOUND', "The demo doesn't store any data about you.", false, 'mock');
+  },
+  async exportStatus() {
+    return { status: 'none', downloadUrl: null, expiresAt: null };
+  },
   async liveDecide(_id, decision) {
     const s = state.session!;
     s.myDecision = decision;

@@ -6,6 +6,12 @@ needs no SMS, Firebase, Supabase or domain yet.
 What you get: one free Oracle Cloud server running the MILA API, database and audio calls, plus an Android
 app that connects to it.
 
+## 0. Once, on GitHub (1 minute)
+
+1. Merge the pull request that adds this guide.
+2. Open https://github.com/acexlab/mila/settings and set **Default branch** to `main`. The app build in step 3 only
+   shows up when the default branch contains it.
+
 ## 1. Create an Oracle Cloud account (about 10 minutes)
 
 1. Sign up at https://signup.oraclecloud.com. A bank card is needed to prove who you are; the free server isn't charged.

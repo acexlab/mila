@@ -35,6 +35,12 @@ export interface Match extends Omit<MatchSummaryDto, 'partner'> {
   partner: Omit<MatchSummaryDto['partner'], 'photoUrl'> & { photoUrl: Img | null };
 }
 
+export interface DataExport {
+  status: 'none' | 'pending' | 'ready' | 'failed';
+  downloadUrl: string | null;
+  expiresAt: string | null;
+}
+
 export interface Backend {
   startOtp(phone: string): Promise<{ devCode?: string }>;
   verifyOtp(phone: string, code: string): Promise<TokenPair>;
@@ -62,6 +68,9 @@ export interface Backend {
   setPaused(paused: boolean): Promise<void>;
   deleteAccount(): Promise<void>;
   grievance(p: { category: 'privacy' | 'safety' | 'account' | 'other'; message: string }): Promise<void>;
+  /** Everything MILA holds about the user. Ready after a few seconds, then downloadable for 24 h. */
+  requestExport(): Promise<DataExport>;
+  exportStatus(): Promise<DataExport>;
   liveJoin(mode: Mode): Promise<void>;
   liveLeaveQueue(mode: Mode): Promise<void>;
   liveHeartbeat(): Promise<void>;

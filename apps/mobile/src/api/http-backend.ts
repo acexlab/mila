@@ -66,6 +66,8 @@ export const httpBackend: Backend = {
     await tokens.clear();
   },
   grievance: async (p) => void (await api('/v1/me/grievances', { method: 'POST', body: p })),
+  requestExport: () => api('/v1/me/export', { method: 'POST' }),
+  exportStatus: () => api('/v1/me/export'),
   liveJoin: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'POST' })),
   liveLeaveQueue: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'DELETE' })),
   liveHeartbeat: async () => void (await api('/v1/live/heartbeat', { method: 'POST' })),

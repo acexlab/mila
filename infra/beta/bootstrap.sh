@@ -12,8 +12,9 @@ step() { echo; echo "== $(date -u +%H:%M:%S) $*"; }
 
 step "Installing Docker and security updates"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
-apt-get install -yq docker.io docker-compose-v2 docker-buildx git curl openssl unattended-upgrades iptables-persistent
+APT="apt-get -o DPkg::Lock::Timeout=600"   # a new server is often still updating itself
+$APT update -q
+$APT install -yq docker.io docker-compose-v2 docker-buildx git curl openssl unattended-upgrades iptables-persistent
 systemctl enable --now docker unattended-upgrades
 
 step "Opening only the ports MILA needs"
