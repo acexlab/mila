@@ -199,6 +199,6 @@ Phone, birth date, exact location, original photo keys before approval, age-chec
 | Idempotency keys | 48 h |
 | Random chat messages | 30 days after session (longer if reported) |
 | Audio | never recorded |
-| Deleted accounts | profile hidden immediately, purged after 30 days (reports and audit kept, pseudonymised) |
+| Deleted accounts | profile hidden immediately, purged after 30 days, with birth date, swipes and usage (reports and audit kept, pseudonymised) |
 | Pass swipes | 30 days |
 | Data exports | 24 h after they are ready |

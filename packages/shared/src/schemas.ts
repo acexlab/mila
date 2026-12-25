@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ConsentDoc, Gender, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
+  ConsentDoc, Gender, GrievanceCategory, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
   SwipeAction,
 } from './enums';
 
@@ -150,9 +150,27 @@ export const reportSchema = z
 export type ReportInput = z.infer<typeof reportSchema>;
 
 export const grievanceSchema = z.object({
-  category: z.enum(['privacy', 'safety', 'account', 'other']),
+  category: z.enum(GrievanceCategory),
   message: z.string().trim().min(10).max(2000),
 });
+export interface GrievanceDto {
+  id: string;
+  category: string;
+  message: string;
+  status: string;
+  dueAt: string;
+  createdAt: string;
+  response: string | null;
+}
+export const appealSchema = z.object({ message: z.string().trim().min(10).max(2000) });
+/** What a person is told about a decision on their account. Never the internal reason or who reported them. */
+export interface NoticeDto {
+  kind: 'warning' | 'photo' | 'live' | 'all';
+  at: string | null;
+  /** End of a restriction, or null when it has no end date. */
+  until: string | null;
+  appeal: 'none' | 'open' | 'upheld' | 'overturned' | 'unavailable';
+}
 
 // ---------- response DTOs (shapes only; the API builds them explicitly) ----------
 export interface PhotoDto {
@@ -230,6 +248,7 @@ export interface MeDto {
   } | null;
   consentsCurrent: boolean;
   missing: string[];
+  notice: NoticeDto | null;
   limits: LimitsDto;
 }
 export interface MatchSummaryDto {

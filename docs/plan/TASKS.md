@@ -72,7 +72,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Done when: tests for validation and completion logic; `/v1/me` never returns phone to anyone but the owner.
 
 - [x] **P03 Data rights and retention (India DPDP Act 2023)**
-  Consents store doc + version + timestamp + IP; `GET /v1/legal/current` returns current versions; app must re-ask when a version changes. `POST /v1/me/consents/withdraw` (withdrawing terms/privacy = start account deletion). `POST /v1/me/export` → async job builds a JSON of everything we hold about the user → 24 h signed download URL. `POST /v1/me/grievances {category, message}` stored with status and a 30-day due date, visible in admin. Nightly retention jobs for every row in DATABASE.md §6.
+  Consents store doc + version + timestamp + IP; `GET /v1/legal/current` returns current versions; app must re-ask when a version changes. `POST /v1/me/consents/withdraw` (withdrawing terms/privacy = start account deletion). `POST /v1/me/export` → async job builds a JSON of everything we hold about the user → 24 h signed download URL. `POST /v1/me/grievances {category, message}` stored with status and a 7-day due date (IT Rules, February 2026), visible in admin. Nightly retention jobs for every row in DATABASE.md §6.
   Done when: export contains own data only and never another user's phone/DOB/decisions; each retention job has a test with backdated rows.
 
 - [x] **A04 Photo pipeline**  (BACKEND.md §9)

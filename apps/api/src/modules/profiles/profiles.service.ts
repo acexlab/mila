@@ -12,6 +12,7 @@ import { PrismaService } from '../../infra/prisma.service';
 import { UsageService } from '../../infra/usage.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 import { CompletionService } from './completion.service';
+import { noticeFor } from '../safety/restrictions';
 
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -73,6 +74,7 @@ export class ProfilesService {
         : null,
       consentsCurrent: docs.every((d) => u.consents.some((c) => c.doc === d && c.version === LEGAL_VERSIONS[d])),
       missing,
+      notice: await noticeFor(this.prisma, u),
       limits: await this.usage.limits(userId),
     };
   }

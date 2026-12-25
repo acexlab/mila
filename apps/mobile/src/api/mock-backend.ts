@@ -1,6 +1,6 @@
 /* Offline sample data (EXPO_PUBLIC_MOCK=1) so screens can be built without the API.
    Mirrors the prototype's people and flows. The server stays the authority in real mode. */
-import type { MeDto, MessageDto } from '@mila/shared';
+import { LEGAL_DOCS, LEGAL_VERSIONS, type MeDto, type MessageDto } from '@mila/shared';
 import type { Backend, Card, ChatLine, LiveCurrent, LiveSession, Match, Mode } from './types';
 import { ApiError } from './errors';
 
@@ -91,7 +91,7 @@ export const mockBackend: Backend = {
       profile: { firstName: 'Nikhil', age: 27, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: now() },
       photos: [], prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }],
       interests: MY_INTERESTS, preferences: { showGenders: ['woman'], ageMin: 22, ageMax: 30, intents: ['long_term'], cityIds: [1], paused: state.paused },
-      consentsCurrent: true, missing: [], limits: limits(),
+      consentsCurrent: true, missing: [], notice: null, limits: limits(),
     };
   },
   catalog: async () => ({
@@ -99,7 +99,7 @@ export const mockBackend: Backend = {
     prompts: ['A perfect Sunday', 'I get way too excited about', 'My most unpopular opinion', 'Green flag'].map((text, i) => ({ id: i + 1, text })),
     interests: INTERESTS,
   }),
-  legalVersions: async () => ({ terms: '2026-12-01', privacy: '2026-12-01', guidelines: '2026-12-01' }),
+  legal: async () => ({ versions: LEGAL_VERSIONS, contact: null, texts: LEGAL_DOCS }),
   ageCheck: async () => wait(500),
   saveProfile: async () => wait(150),
   savePrompts: async () => wait(150),
@@ -154,6 +154,8 @@ export const mockBackend: Backend = {
   setPaused: async (p) => void (state.paused = p),
   deleteAccount: async () => wait(300),
   grievance: async () => wait(300),
+  grievances: async () => [],
+  appeal: async () => wait(300),
   async liveJoin(mode) {
     await wait(200);
     state.queue = { mode, joinedAt: Date.now(), with: mode === 'audio' ? 'meera' : 'divya' };

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { MOCK_PHOTOS } from '../../api/mock-backend';
 import { Bottom, Button, Gradient, T, Wordmark } from '../../components/ui';
+import { LegalLine } from '../../features/legal/LegalLinks';
 import { type as ts, useTheme } from '../../theme';
 
 export default function Welcome() {
@@ -30,6 +31,7 @@ export default function Welcome() {
         <Button kind="warm" title="Create Account" onPress={() => router.push('/(auth)/phone')} />
         <Button kind="plain" title="Sign In" textColor="#fff" onPress={() => router.push('/(auth)/phone')} />
         <T v="cap" color="rgba(255,255,255,0.6)" style={{ textAlign: 'center', ...ts.cap }}>For verified adults 18 and over.</T>
+        <LegalLine />
       </Bottom>
     </View>
   );

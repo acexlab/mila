@@ -1,0 +1,79 @@
+---
+title: Privacy Notice
+version: 2026-12-25
+status: draft
+---
+
+This notice explains what personal data {{operator}} collects when you use MILA, why, who sees it, and the choices you have. We ask for your consent to it when you join.
+
+## What we collect
+
+- Your phone number, to sign you in and to keep one account per person. We store it encrypted and never show it to other people.
+- Your date of birth, to check that you are 18 or older. Other people see only your age.
+- Your profile: first name, gender, city, what you are looking for, photos, answers to prompts and interests.
+- Your preferences: the genders, ages, cities and intentions you want to see. These can suggest your sexual orientation, so we use them only to choose whom to show you, and never show them to anyone.
+- What you do in MILA: likes and passes, matches, messages, random chat lines, your choices after a call or chat, blocks and reports.
+- Technical data: device type, sign-in times, IP address, and a code that lets us send notifications to your phone.
+
+We do not collect your exact location, your contacts, or your government ID.
+
+## Calls are never recorded
+
+Audio match calls pass through our servers while you talk. We never record or store the sound. We keep only that a call took place, when it started and ended, and what you decided.
+
+## Why we use your data
+
+- To run MILA: to sign you in, show your profile, pair people and deliver messages.
+- To keep people safe: to check photos, filter abusive messages, handle reports, and stop fake accounts and people under 18.
+- To fix problems and keep the service secure.
+- To answer you, and to meet our legal duties.
+
+We do not sell your data and we do not use it for advertising.
+
+## Who can see it
+
+- Other members see your first name, age, city, intention, photos, prompts and interests. In audio match and random chat they see only a blurred photo until you match.
+- People you match with see the messages you send them.
+- Our moderators see reported profiles and chat lines when they review a report. Only a few administrators can see a phone number, and each time is logged.
+- Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). They may use the data only to provide that service.
+- Police, courts or other authorities, when the law requires it.
+
+Notifications never contain names or message text. We keep our main servers and database in India. Some of these companies may handle limited data, such as your phone number for a sign-in code, in other countries.
+
+## How long we keep it
+
+- Random chat lines: 30 days after the chat, or longer if the chat was reported.
+- Passes in Discover: 30 days.
+- Matches and messages: until your account is deleted.
+- Sign-in codes: 24 hours.
+- Files you asked for with Download my data: 24 hours.
+- Security logs, which can include an IP address: at least one year, as Indian law requires.
+
+When you delete your account, your profile disappears at once. After 30 days we erase your phone number, date of birth, photos, profile, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties.
+
+## Your rights
+
+- See and take your data: You, then Download my data.
+- Correct it: You, then Edit.
+- Delete it: You, then Delete Account. If you no longer have the app, use the account deletion page on our website.
+- Withdraw consent: this is as easy as giving it. MILA can't work without this data, so withdrawing means your account is deleted.
+- Complain: write to our grievance officer.
+- Name someone to use these rights for you if you die or can't act for yourself: write to our grievance officer.
+
+If you are not happy with our answer, you can complain to the Data Protection Board of India.
+
+## Children
+
+MILA is only for adults. If we learn that someone is under 18, we close the account. Please report any account that you think belongs to a child.
+
+## Security
+
+We encrypt data on its way to our servers, and phone numbers in our database. We limit who can see data and log what they do. No system is perfectly safe. If a breach affects you, we will tell you and the Data Protection Board without delay.
+
+## Changes
+
+If we change how we use your data, the app shows you the new notice and asks for your consent again.
+
+## Contact
+
+Our grievance officer is {{officer}}, at {{email}}. You can also write in the app under You, then Help and grievances.

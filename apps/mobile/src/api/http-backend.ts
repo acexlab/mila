@@ -1,4 +1,4 @@
-import { LEGAL_VERSIONS, type TokenPair } from '@mila/shared';
+import type { TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
 import { api, refreshOnce, saveSession } from './client';
 import { API_URL } from './config';
@@ -31,14 +31,14 @@ export const httpBackend: Backend = {
   },
   me: () => api('/v1/me'),
   catalog: () => api('/v1/catalog', { auth: false }),
-  legalVersions: async () => (await api<{ versions: typeof LEGAL_VERSIONS }>('/v1/legal/current', { auth: false })).versions,
+  legal: () => api('/v1/legal/current', { auth: false }),
   ageCheck: async (birthDate) => void (await api('/v1/me/age-check/start', { method: 'POST', body: { birthDate } })),
   saveProfile: async (p) => void (await api('/v1/me/profile', { method: 'PATCH', body: p })),
   savePrompts: async (prompts) => void (await api('/v1/me/prompts', { method: 'PUT', body: { prompts } })),
   saveInterests: async (interestIds) => void (await api('/v1/me/interests', { method: 'PUT', body: { interestIds } })),
   savePreferences: async (p) => void (await api('/v1/me/preferences', { method: 'PATCH', body: p })),
   async acceptConsents() {
-    const v = await this.legalVersions();
+    const v = (await this.legal()).versions;
     await api('/v1/me/consents', { method: 'POST', body: { consents: Object.entries(v).map(([doc, version]) => ({ doc, version })) } });
   },
   async uploadPhoto(uri, position) {
@@ -66,6 +66,8 @@ export const httpBackend: Backend = {
     await tokens.clear();
   },
   grievance: async (p) => void (await api('/v1/me/grievances', { method: 'POST', body: p })),
+  grievances: () => api('/v1/me/grievances'),
+  appeal: async (message) => void (await api('/v1/me/appeals', { method: 'POST', body: { message } })),
   requestExport: () => api('/v1/me/export', { method: 'POST' }),
   exportStatus: () => api('/v1/me/export'),
   liveJoin: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'POST' })),

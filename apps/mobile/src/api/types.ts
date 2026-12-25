@@ -1,5 +1,5 @@
 import type {
-  LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
+  GrievanceDto, LegalContact, LegalDoc, LegalDocument, LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
 } from '@mila/shared';
 
 export type { LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
@@ -41,6 +41,12 @@ export interface DataExport {
   expiresAt: string | null;
 }
 
+export interface LegalInfo {
+  versions: Record<LegalDoc, string>;
+  contact: LegalContact | null;
+  texts: Record<LegalDoc, LegalDocument>;
+}
+
 export interface Backend {
   startOtp(phone: string): Promise<{ devCode?: string }>;
   verifyOtp(phone: string, code: string): Promise<TokenPair>;
@@ -48,7 +54,8 @@ export interface Backend {
   logout(): Promise<void>;
   me(): Promise<MeDto>;
   catalog(): Promise<Catalog>;
-  legalVersions(): Promise<Record<'terms' | 'privacy' | 'guidelines', string>>;
+  /** The texts people agree to come from the server, so the recorded version is the one they read. */
+  legal(): Promise<LegalInfo>;
   ageCheck(birthDate: string): Promise<void>;
   saveProfile(p: { firstName?: string; gender?: string; intent?: string; cityId?: number }): Promise<void>;
   savePrompts(p: { promptId: number; answer: string }[]): Promise<void>;
@@ -67,7 +74,9 @@ export interface Backend {
   report(p: { userId?: string; context: string; contextId?: string; reason: string }): Promise<void>;
   setPaused(paused: boolean): Promise<void>;
   deleteAccount(): Promise<void>;
-  grievance(p: { category: 'privacy' | 'safety' | 'account' | 'other'; message: string }): Promise<void>;
+  grievance(p: { category: string; message: string }): Promise<void>;
+  grievances(): Promise<GrievanceDto[]>;
+  appeal(message: string): Promise<void>;
   /** Everything MILA holds about the user. Ready after a few seconds, then downloadable for 24 h. */
   requestExport(): Promise<DataExport>;
   exportStatus(): Promise<DataExport>;

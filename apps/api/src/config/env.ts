@@ -1,3 +1,4 @@
+import { LEGAL_DOCS, type LegalContact } from '@mila/shared';
 import { z } from 'zod';
 
 const bool = z
@@ -11,6 +12,9 @@ const csv = z
 const key32 = z
   .string()
   .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64 encoded');
+
+/** An empty value in .env means "not set". */
+const optionalText = z.string().optional().transform((v) => v?.trim() || undefined);
 
 export const envSchema = z
   .object({
@@ -64,6 +68,10 @@ export const envSchema = z
     LIVEKIT_API_KEY: z.string().default('devkey'),
     LIVEKIT_API_SECRET: z.string().default('secret'),
     RUN_WORKERS_IN_API: bool,
+    /** Shown in the legal texts, in the app and on the public pages. Required in production. */
+    OPERATOR_NAME: optionalText,
+    GRIEVANCE_OFFICER_NAME: optionalText,
+    GRIEVANCE_EMAIL: optionalText.pipe(z.string().email().optional()),
   })
   .superRefine((e, ctx) => {
     if (!e.PHONE_ENC_KEYS.has(e.PHONE_ENC_ACTIVE_VERSION)) {
@@ -109,3 +117,17 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 }
 
 export const ENV = Symbol('ENV');
+
+/** The grievance officer's contact, or null until all three settings exist. */
+export function legalContact(env: Env): LegalContact | null {
+  const { OPERATOR_NAME: operator, GRIEVANCE_OFFICER_NAME: officer, GRIEVANCE_EMAIL: email } = env;
+  return operator && officer && email ? { operator, officer, email } : null;
+}
+
+/** Real people may only join once a lawyer has approved the texts and complaints reach a named person. */
+export function assertLegalReady(env: Env, docs: Record<string, { draft: boolean }> = LEGAL_DOCS) {
+  if (env.NODE_ENV !== 'production') return;
+  if (!legalContact(env)) throw new Error('Set OPERATOR_NAME, GRIEVANCE_OFFICER_NAME and GRIEVANCE_EMAIL before running in production');
+  const drafts = Object.keys(docs).filter((d) => docs[d]!.draft);
+  if (drafts.length) throw new Error(`Legal texts are still drafts: ${drafts.join(', ')} (docs/legal/README.md)`);
+}
