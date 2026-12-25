@@ -150,6 +150,7 @@ pnpm test         # API tests need Docker running (they use the mila_test databa
 ## Put it online
 
 See `docs/guides/go-online.md`: one free Oracle Cloud server, started from a phone.
+To try everything on an iPhone in Safari, calls included: `docs/guides/try-on-iphone.md`.
 
 ## What isn't built yet
 

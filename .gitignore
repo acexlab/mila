@@ -23,3 +23,4 @@ infra/beta/secrets/
 apps/mobile/firebase/
 infra/beta/oracle-stack/.terraform*
 *.tfstate*
+dump.rdb

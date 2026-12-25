@@ -21,5 +21,7 @@ export async function openTooling() {
   return { app, prisma: app.get(PrismaService), redis: app.get(RedisService), auth: app.get(AuthService), phones: app.get(PhoneCryptoService) };
 }
 
+export type Tooling = Awaited<ReturnType<typeof openTooling>>;
+
 /** Phone numbers of the people created by seed:dev. */
 export const seedPhone = (i: number) => `+9199990${String(10000 + i).padStart(5, '0')}`;

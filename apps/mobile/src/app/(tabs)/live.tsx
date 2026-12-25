@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, with
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, backend, type Mode } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Gradient, LiveDot, Pill, PressScale, T } from '../../components/ui';
+import { Glow, LiveDot, Pill, PressScale, T } from '../../components/ui';
 import { intentLabel } from '../../lib/format';
 import { micStatus } from '../../features/live/audio/mic';
 import { useCatalog, useMe } from '../../state/queries';
@@ -63,37 +63,37 @@ export default function Live() {
       {paused ? <T v="foot" color={brand.red}>Your profile is paused. Unpause it in You to use Live.</T> : null}
 
       <PressScale disabled={join.isPending || paused} onPress={() => void joinAudio()} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join audio match">
-        <Gradient radial colors={brand.audioTile} style={StyleSheet.absoluteFill} />
+        <Glow colors={brand.audioTile} stops={[0, 45, 100]} at={[100, 0]} size={[120, 120]} />
+        <View style={styles.wave} pointerEvents="none">{Array.from({ length: 6 }, (_, i) => <WaveBar key={i} i={i} />)}</View>
         <View style={styles.meta}>
-          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="mic" size={14} color="#fff" /><T v="cap" color="#fff">Audio</T></View>
-          <T v="cap" color="rgba(255,255,255,0.8)">{l ? `${Math.max(0, l.audio.limit - l.audio.used)} of ${l.audio.limit} left today` : ' '}</T>
+          <View style={styles.tag}><Icon name="mic" size={14} color="#fff" /><T v="foot" color="#fff" style={styles.tagText}>Audio</T></View>
+          {l ? <View style={styles.tag}><T v="foot" color="#fff" style={styles.tagText}>{Math.max(0, l.audio.limit - l.audio.used)} of {l.audio.limit} left</T></View> : null}
         </View>
-        <View style={styles.wave}>{Array.from({ length: 6 }, (_, i) => <WaveBar key={i} i={i} />)}</View>
         <View style={{ gap: 6 }}>
           <T color="#fff" style={styles.tileTitle}>Join audio match</T>
-          <T v="sub" color="rgba(255,255,255,0.8)">A one-minute voice call with someone the algorithm thinks you'll click with.</T>
+          <T v="sub" color="rgba(255,255,255,0.85)" style={styles.tileSub}>A one-minute voice call with someone the algorithm thinks you'll click with.</T>
         </View>
-        <View style={[styles.go, { backgroundColor: '#fff' }]}><T v="headline" color={brand.ink} style={{ fontSize: 15 }}>Join now</T><Icon name="skip" size={16} color={brand.ink} /></View>
+        <View style={[styles.go, { backgroundColor: '#fff' }]}><T v="headline" color={brand.ink} style={{ fontSize: 16 }}>Join now</T><Icon name="skip" size={16} color={brand.ink} /></View>
       </PressScale>
 
       <PressScale disabled={join.isPending || paused} onPress={() => { setErr(null); join.mutate('chat'); }} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join random chat">
-        <Gradient colors={brand.chatTile} style={StyleSheet.absoluteFill} />
+        <Glow colors={brand.chatTile} stops={[0, 45, 100]} at={[0, 0]} size={[120, 120]} />
         <View style={styles.meta}>
-          <T v="cap" color="#fff">Text</T>
-          <T v="cap" color="rgba(255,255,255,0.85)">{l ? `${Math.max(0, l.chats.limit - l.chats.used)} of ${l.chats.limit} left · 5-minute session` : '5-minute session'}</T>
+          <View style={styles.tag}><T v="foot" color="#fff" style={styles.tagText}>5 min</T></View>
+          {l ? <View style={styles.tag}><T v="foot" color="#fff" style={styles.tagText}>{Math.max(0, l.chats.limit - l.chats.used)} of {l.chats.limit} left</T></View> : null}
         </View>
-        <View style={{ gap: 6, alignItems: 'flex-start' }}>
-          {['hey! 👋', 'ok, biryani or puttu?', 'biryani obviously'].map((b, i) => (
-            <View key={b} style={[styles.bubble, i === 1 && { alignSelf: 'flex-end', backgroundColor: 'rgba(255,255,255,0.95)' }]}>
-              <T v="foot" color={i === 1 ? brand.warm2 : '#fff'}>{b}</T>
+        <View style={styles.bubbles} pointerEvents="none">
+          {['biryani or puttu?', 'biryani obviously'].map((b, i) => (
+            <View key={b} style={[styles.bubble, i === 0 && styles.bubbleDark]}>
+              <T v="cap" color={i === 0 ? '#fff' : '#2A1503'} style={{ fontFamily: font.semibold }}>{b}</T>
             </View>
           ))}
         </View>
         <View style={{ gap: 6 }}>
           <T color="#fff" style={styles.tileTitle}>Join random chat</T>
-          <T v="sub" color="rgba(255,255,255,0.88)">Chat with one compatible stranger. Keep talking only if you both want to.</T>
+          <T v="sub" color="#fff" style={styles.tileSub}>Chat with one compatible stranger. Keep talking only if you both want to.</T>
         </View>
-        <View style={[styles.go, { backgroundColor: brand.ink }]}><T v="headline" color="#fff" style={{ fontSize: 15 }}>Start chatting</T><Icon name="skip" size={16} color="#fff" /></View>
+        <View style={[styles.go, { backgroundColor: '#101418' }]}><T v="headline" color="#fff" style={{ fontSize: 16 }}>Start chatting</T><Icon name="skip" size={16} color="#fff" /></View>
       </PressScale>
 
       {err ? <T v="foot" color={brand.red}>{err}</T> : null}
@@ -108,11 +108,16 @@ export default function Live() {
 const styles = StyleSheet.create({
   prefline: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.group },
   ico: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  tile: { minHeight: 250, borderRadius: radius.tile, overflow: 'hidden', padding: 20, gap: 16, justifyContent: 'space-between' },
-  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tile: { minHeight: 222, borderRadius: radius.tile, overflow: 'hidden', padding: 20, gap: 14, justifyContent: 'space-between' },
+  meta: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  tag: { flexDirection: 'row', gap: 5, alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.18)' },
+  tagText: { fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
+  tileSub: { maxWidth: 280 },
   tileTitle: { fontFamily: font.displayHeavy, fontSize: 30, letterSpacing: -0.6, lineHeight: 32 },
-  go: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  wave: { flexDirection: 'row', gap: 5, alignItems: 'center', height: 44 },
-  wbar: { width: 6, height: 44, borderRadius: 3, backgroundColor: brand.stampLike },
-  bubble: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: 'rgba(255,255,255,0.22)' },
+  go: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 18, paddingVertical: 11 },
+  wave: { position: 'absolute', right: 20, top: 20, flexDirection: 'row', gap: 4, alignItems: 'center', height: 56 },
+  wbar: { width: 5, height: 56, borderRadius: 3, backgroundColor: brand.warm1 },
+  bubbles: { position: 'absolute', right: 16, bottom: 16, gap: 5, alignItems: 'flex-end' },
+  bubble: { borderRadius: 14, borderBottomRightRadius: 4, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: 'rgba(255,255,255,0.95)' },
+  bubbleDark: { alignSelf: 'flex-start', marginRight: 18, borderBottomRightRadius: 14, borderBottomLeftRadius: 4, backgroundColor: 'rgba(16,20,24,0.85)' },
 });

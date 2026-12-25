@@ -1,6 +1,6 @@
 /**
  * T01 dev seed: 200 fake users across the 4 cities + 2 demo logins.
- * Portraits are generated shapes (never real people) and go through the real photo pipeline.
+ * Portraits are drawn (see portraits.ts) and go through the real photo pipeline.
  * Refuses to run in production.
  *
  *   pnpm --filter @mila/api seed:dev
@@ -10,6 +10,8 @@
  */
 import '../src/config/load-env-file';
 import 'reflect-metadata';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import sharp from 'sharp';
 import { LEGAL_VERSIONS } from '@mila/shared';
@@ -20,6 +22,7 @@ import { PrismaService } from '../src/infra/prisma.service';
 import { StorageService } from '../src/infra/storage.service';
 import { WorkersService } from '../src/modules/jobs/workers.service';
 import { PhotoProcessor } from '../src/modules/photos/photo-processor';
+import { portraitSvg } from './portraits';
 import { seedBase } from './seed-data';
 
 if (process.env.NODE_ENV === 'production') {
@@ -37,24 +40,23 @@ const ANSWERS = [
   'Every Lijo Jose Pellissery film, frame by frame.', 'A Kochi Metro ride. Smooth, on time, slightly air-conditioned.',
   'Send me a song and tell me why it reminds you of me.', 'Kalaripayattu, badly.',
 ];
-const PALETTES = [['#F6A93B', '#E9573F'], ['#3FB68B', '#163A33'], ['#2F80ED', '#0E2420'], ['#FFB65A', '#D8433A'], ['#7CF0B6', '#2C6B5C'], ['#C9CED3', '#5E6E68']];
 
 let seed = 42;
 const rand = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)]!;
 const pickN = <T>(a: readonly T[], n: number): T[] => [...a].sort(() => rand() - 0.5).slice(0, n);
 
-/** Abstract generated portrait: gradient, soft head-and-shoulders shape, initial. */
-function portraitSvg(initial: string, variant: number) {
-  const [c1, c2] = PALETTES[variant % PALETTES.length]!;
-  const skin = ['#8D5524', '#C68642', '#E0AC69', '#A0522D', '#6B4423'][variant % 5];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1125" viewBox="0 0 900 1125">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
-  <rect width="900" height="1125" fill="url(#g)"/>
-  <circle cx="450" cy="470" r="170" fill="${skin}" opacity="0.92"/>
-  <path d="M150 1125 C 180 820, 720 820, 750 1125 Z" fill="${skin}" opacity="0.85"/>
-  <text x="450" y="1060" font-family="Arial, sans-serif" font-size="90" font-weight="700" fill="#ffffff" fill-opacity="0.55" text-anchor="middle">${initial}</text>
-</svg>`;
+/** Optional stock photos (SEED_PHOTOS_DIR/<name>.jpg) for the first person of each name; everyone else gets drawn portraits. */
+const PHOTOS_DIR = process.env.SEED_PHOTOS_DIR;
+const usedPhotos = new Set<string>();
+
+async function portrait(person: number, photo: number, name: string, woman: boolean): Promise<Buffer> {
+  const file = PHOTOS_DIR && photo === 0 && person > 1 ? join(PHOTOS_DIR, `${name.toLowerCase()}.jpg`) : null;
+  if (file && !usedPhotos.has(file) && existsSync(file)) {
+    usedPhotos.add(file);
+    return sharp(file).resize(900, 1200, { fit: 'cover', kernel: 'lanczos3' }).sharpen({ sigma: 1.1 }).jpeg({ quality: 88 }).toBuffer();
+  }
+  return sharp(Buffer.from(portraitSvg(person, photo, woman))).jpeg({ quality: 85 }).toBuffer();
 }
 
 async function main() {
@@ -69,7 +71,7 @@ async function main() {
   const prompts = await prisma.promptCatalog.findMany();
   const interests = await prisma.interest.findMany();
 
-  async function makeUser(i: number, phone: string, spec: { name: string; gender: 'man' | 'woman'; show: ('man' | 'woman')[]; age: number; city?: number }) {
+  async function makeUser(i: number, phone: string, spec: { name: string; gender: 'man' | 'woman'; show: ('man' | 'woman' | 'non_binary')[]; age: number; city?: number }) {
     const phoneHash = phones.hash(phone);
     const existing = await prisma.user.findUnique({ where: { phoneHash } });
     if (existing) return existing.id;
@@ -83,13 +85,13 @@ async function main() {
     const ps = pickN(prompts, 2);
     await prisma.profilePrompt.createMany({ data: ps.map((p, pos) => ({ userId: id, position: pos, promptId: p.id, answer: pick(ANSWERS) })) });
     await prisma.userInterest.createMany({ data: pickN(interests, 3 + Math.floor(rand() * 4)).map((x) => ({ userId: id, interestId: x.id })) });
-    await prisma.preference.create({ data: { userId: id, showGenders: spec.show, ageMin: 18, ageMax: Math.min(99, spec.age + 12), intents: [], cityIds: [] } });
+    await prisma.preference.create({ data: { userId: id, showGenders: spec.show, ageMin: 18, ageMax: 99, intents: [], cityIds: [] } });
     for (const [doc, v] of Object.entries(LEGAL_VERSIONS)) await prisma.consent.create({ data: { id: newId(), userId: id, doc: doc as 'terms', version: v } });
-    const nPhotos = 2 + Math.floor(rand() * 5);
+    const nPhotos = 2 + Math.floor(rand() * 3);
     for (let p = 0; p < nPhotos; p++) {
       const photoId = newId();
       const key = `uploads/${id}/${photoId}`;
-      const jpg = await sharp(Buffer.from(portraitSvg(spec.name[0]!, i + p))).jpeg({ quality: 85 }).toBuffer();
+      const jpg = await portrait(i, p, spec.name, spec.gender === 'woman');
       await storage.put(key, jpg, 'image/jpeg');
       await prisma.profilePhoto.create({ data: { id: photoId, userId: id, position: p, originalKey: key, contentType: 'image/jpeg', uploadedAt: new Date() } });
       await processor.process(photoId); // real pipeline: EXIF strip, resize, blur, moderation, completion
@@ -105,7 +107,7 @@ async function main() {
     const woman = i % 2 === 0;
     const name = woman ? WOMEN[(i / 2) % WOMEN.length]! : MEN[((i - 1) / 2) % MEN.length]!;
     const phone = `+9199990${String(10000 + i).padStart(5, '0')}`;
-    fakes.push(await makeUser(i + 2, phone, { name, gender: woman ? 'woman' : 'man', show: woman ? ['man'] : ['woman'], age: 21 + Math.floor(rand() * 14) }));
+    fakes.push(await makeUser(i + 2, phone, { name, gender: woman ? 'woman' : 'man', show: i % 6 >= 4 ? ['man', 'woman', 'non_binary'] : woman ? ['man'] : ['woman'], age: 21 + Math.floor(rand() * 14) }));
     if ((i + 1) % 25 === 0) console.warn(`  ${i + 1}/${total} users`);
   }
   // 30 women already liked Nikhil, so the demo gets matches quickly.

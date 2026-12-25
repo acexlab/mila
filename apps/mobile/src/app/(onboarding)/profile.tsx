@@ -47,6 +47,7 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
   const [uploading, setUploading] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  const editing = !!me.profile.completedAt;
   const photos = me.photos;
   const slot = (pos: number) => photos.find((p) => p.position === pos);
   const photoCount = new Set([...photos.filter((p) => p.state !== 'rejected').map((p) => p.position), ...Object.keys(local).map(Number)]).size;
@@ -76,12 +77,13 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: qk.me });
-      router.push('/(onboarding)/prefs');
+      if (editing) router.back();
+      else router.push('/(onboarding)/prefs');
     },
   });
 
   const prompt = cat.prompts.find((p) => p.id === promptId);
-  const ready = name.trim().length >= 1 && answer.trim().length >= 1 && interests.length >= MIN_INTERESTS && photoCount >= MIN_APPROVED_PHOTOS;
+  const ready = name.trim().length >= 1 && answer.trim().length >= 1 && interests.length >= MIN_INTERESTS && (editing || photoCount >= MIN_APPROVED_PHOTOS);
 
   const tile = (pos: number, big?: boolean) => (
     <Tile pos={pos} big={big} uri={local[pos] ?? slot(pos)?.url} state={slot(pos)?.state} busy={uploading === pos} onPress={(p) => void addPhoto(p)} />
@@ -89,10 +91,10 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <NavBar />
+      <NavBar title={editing ? 'Edit profile' : undefined} back={editing ? 'You' : undefined} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
-        <Progress step={3} />
-        <T v="large" accessibilityRole="header">Show who you are</T>
+        {editing ? null : <Progress step={3} />}
+        {editing ? null : <T v="large" accessibilityRole="header">Show who you are</T>}
         <View style={{ flexDirection: 'row', gap: 8, height: 260 }}>
           <View style={{ flex: 2 }}>{tile(0, true)}</View>
           <View style={{ flex: 1, gap: 8 }}>{tile(1)}{tile(2)}</View>
@@ -118,7 +120,7 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
         {err || save.error ? <T v="foot" color={brand.red}>{err ?? ApiError.message(save.error)}</T> : null}
       </ScrollView>
       <Bottom>
-        <Button kind="warm" title="Continue" disabled={!ready} loading={save.isPending} onPress={() => save.mutate()} />
+        <Button kind="warm" title={editing ? 'Save' : 'Continue'} disabled={!ready} loading={save.isPending} onPress={() => save.mutate()} />
       </Bottom>
     </KeyboardAvoidingView>
   );

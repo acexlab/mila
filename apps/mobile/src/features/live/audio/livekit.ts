@@ -3,22 +3,29 @@ import { MOCK } from '../../../api/config';
 
 export interface LiveKit {
   client: typeof import('livekit-client');
-  rn: typeof import('@livekit/react-native');
+  /** Native audio session and helpers. null in a browser, which handles audio itself. */
+  rn: typeof import('@livekit/react-native') | null;
 }
 
 let cached: LiveKit | null | undefined;
 
 /**
- * Loads LiveKit only where it can run: a native build talking to the real API.
- * Demo (mock) mode, the web preview and Jest get null and the call screen simulates audio instead.
+ * Loads LiveKit when the app talks to a real API: natively on phones, with the browser's own WebRTC on web.
+ * Demo (mock) mode and Jest get null and the call screen simulates audio instead.
  */
 export function loadLiveKit(): LiveKit | null {
   if (cached !== undefined) return cached;
-  if (MOCK || Platform.OS === 'web') return (cached = null);
+  if (MOCK) return (cached = null);
   try {
+    if (Platform.OS === 'web') {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const web = require('livekit-client') as LiveKit['client'];
+      web.setLogLevel('error');
+      return (cached = { client: web, rn: null });
+    }
     // Lazy requires keep the native WebRTC module out of web and test bundles' start-up path.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const rn = require('@livekit/react-native') as LiveKit['rn'];
+    const rn = require('@livekit/react-native') as NonNullable<LiveKit['rn']>;
     rn.registerGlobals(); // WebRTC globals must exist before livekit-client is used.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const client = require('livekit-client') as LiveKit['client'];

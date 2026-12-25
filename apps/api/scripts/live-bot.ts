@@ -4,6 +4,9 @@ import type { LiveSessionDto } from '@mila/shared';
 
 const RATE = 48_000;
 const FRAME = RATE / 100; // 10 ms
+/** Echo bots answer after this long, so a tester alone hears that the call works both ways. */
+const ECHO_DELAY = RATE * 1.2;
+const HELLO_HZ = [523, 659, 784]; // three soft notes when the call opens
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface Heard {
@@ -19,8 +22,10 @@ type Current =
   | { state: 'session' | 'ended'; session: LiveSessionDto };
 
 /**
- * A fake phone: the same HTTP calls as the mobile app plus a real LiveKit connection that plays a tone.
- * Development and staging only. It never records: incoming audio is measured block by block and dropped.
+ * A fake phone: the same HTTP calls as the mobile app plus a real LiveKit connection.
+ * It plays a steady tone, or with voice "echo" repeats what it hears a moment later.
+ * Development and staging only. It never records: audio is measured and dropped, and an echo bot
+ * holds only the last 1.2 seconds in memory.
  */
 export class LiveBot {
   heard: Heard = { frames: 0, peak: 0, hz: 0 };
@@ -28,8 +33,11 @@ export class LiveBot {
   private stopTone = false;
   private hzSum = 0;
   private hzN = 0;
+  /** Samples waiting to be played back. Echo bots only, never longer than the delay. */
+  private echo = new Int16Array(0);
 
-  constructor(private readonly api: string, private readonly token: string, readonly name: string, private readonly toneHz = 440) {}
+  constructor(private readonly api: string, private readonly token: string, readonly name: string, private readonly toneHz = 440,
+    private readonly voice: 'tone' | 'echo' = 'tone') {}
 
   async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetch(`${this.api}${path}`, {
@@ -59,6 +67,10 @@ export class LiveBot {
   }
   say(id: string, body: string) {
     return this.call('POST', `/v1/live/sessions/${id}/messages`, { clientMsgId: randomUUID(), body });
+  }
+
+  like(id: string) {
+    return this.call('POST', `/v1/live/sessions/${id}/like`);
   }
 
   /** Polls like the app does until paired. Returns null when the queue times out. */
@@ -108,14 +120,16 @@ export class LiveBot {
     this.stopTone = true;
     await this.room?.disconnect().catch(() => undefined);
     this.room = undefined;
+    this.echo = new Int16Array(0);
   }
 
   private async play(source: AudioSource) {
     this.stopTone = false;
     let n = 0;
     while (!this.stopTone) {
-      const data = new Int16Array(FRAME);
-      for (let i = 0; i < FRAME; i++, n++) data[i] = Math.round(8000 * Math.sin((2 * Math.PI * this.toneHz * n) / RATE));
+      const data = this.voice === 'echo' ? this.nextEcho(n) : new Int16Array(FRAME);
+      if (this.voice === 'tone') for (let i = 0; i < FRAME; i++) data[i] = Math.round(8000 * Math.sin((2 * Math.PI * this.toneHz * (n + i)) / RATE));
+      n += FRAME;
       try {
         await source.captureFrame(new AudioFrame(data, RATE, 1, FRAME));
       } catch {
@@ -124,8 +138,31 @@ export class LiveBot {
     }
   }
 
+  private nextEcho(n: number): Int16Array {
+    const out = new Int16Array(FRAME);
+    const note = Math.floor((n / RATE - 1) / 0.35); // the notes start one second in
+    if (note >= 0 && note < HELLO_HZ.length) {
+      for (let i = 0; i < FRAME; i++) {
+        const t = (n + i) / RATE - 1 - note * 0.35;
+        out[i] = Math.round(7000 * Math.min(1, t * 60) * Math.exp(-t * 9) * Math.sin(2 * Math.PI * HELLO_HZ[note]! * t));
+      }
+    } else if (this.echo.length >= ECHO_DELAY) {
+      out.set(this.echo.subarray(0, FRAME));
+      this.echo = this.echo.slice(FRAME);
+    }
+    return out;
+  }
+
+  private hear(data: Int16Array) {
+    const all = new Int16Array(this.echo.length + data.length);
+    all.set(this.echo);
+    all.set(data, this.echo.length);
+    this.echo = all.slice(-(ECHO_DELAY + FRAME * 4));
+  }
+
   private async listen(stream: AudioStream) {
     for await (const f of stream as unknown as AsyncIterable<AudioFrame>) {
+      if (this.voice === 'echo') this.hear(f.data);
       let peak = 0;
       let crossings = 0;
       for (let i = 0; i < f.data.length; i++) {
