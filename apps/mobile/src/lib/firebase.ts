@@ -2,7 +2,9 @@ import type { ConfirmationResult } from '@react-native-firebase/auth';
 import Constants from 'expo-constants';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { MOCK } from '../api/config';
+import type { FirebaseWebConfig } from '@mila/shared';
 import { ApiError } from '../api/errors';
+import { plain } from './sms-errors';
 
 /**
  * Everything the app uses Firebase for: SMS sign-in, App Check and push. On only when the build had the platform's
@@ -26,24 +28,9 @@ const native = {
 let waiting: { phone: string; sms: ConfirmationResult | null } | null = null;
 let typing = false;
 
-const PLAIN: Record<string, string> = {
-  'auth/invalid-verification-code': "That code isn't right. Check the SMS and try again.",
-  'auth/missing-verification-code': "That code isn't right. Check the SMS and try again.",
-  'auth/session-expired': 'That code has expired. Tap Resend Code.',
-  'auth/code-expired': 'That code has expired. Tap Resend Code.',
-  'auth/invalid-phone-number': "That number doesn't look right. Check it and try again.",
-  'auth/too-many-requests': 'Too many tries. Wait a while and try again.',
-  'auth/quota-exceeded': "We can't send codes right now. Try again later.",
-};
-function plain(e: unknown, fallback: string): ApiError {
-  if (e instanceof ApiError) return e;
-  const code = (e as { code?: string }).code ?? '';
-  if (code === 'auth/network-request-failed') return ApiError.network();
-  const limited = code === 'auth/too-many-requests' || code === 'auth/quota-exceeded';
-  return new ApiError(limited ? 429 : 400, limited ? 'RATE_LIMITED' : 'VALIDATION_FAILED', PLAIN[code] ?? fallback, !PLAIN[code], 'none');
-}
-
-export async function sendSms(phone: string): Promise<void> {
+/** The browser needs the settings from the server; an installed app has its own inside. */
+export async function sendSms(phone: string, _web: FirebaseWebConfig | null): Promise<void> {
+  if (!firebaseOn) throw new ApiError(400, 'MODE_DISABLED', 'This version of the app is too old for SMS sign-in. Please update it.', false, 'none');
   const { getAuth, signInWithPhoneNumber, signOut } = native.auth();
   try {
     if (getAuth().currentUser) await signOut(getAuth()); // left over from a sign-in that was cut off

@@ -2,7 +2,9 @@
  * Starts and watches everything in the one-container test server.
  * Until it is configured and ready, the web address shows a page that says what is missing.
  *
- * TEST_LOGIN_CODE  the 6-digit code testers sign in with (the only thing to set by hand)
+ * TEST_LOGIN_CODE  the 6-digit code testers sign in with (the only thing that must be set by hand)
+ * FIREBASE_WEB_CONFIG  optional: the firebaseConfig block of the Firebase web app. Real numbers then get a real SMS,
+ *                  and the test code works for the fake people only (docs/guides/sms-sign-in.md)
  * Railway fills in the rest. Elsewhere set PUBLIC_DOMAIN, MEDIA_HOST and MEDIA_PORT.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -24,6 +26,13 @@ const DATA = env.RAILWAY_VOLUME_MOUNT_PATH || '/data';
 const PG_BIN = '/usr/lib/postgresql/16/bin';
 const API_DIR = '/app/apps/api';
 
+/** What the page may load from Google, only when SMS sign-in is on: reCAPTCHA and the sign-in service. */
+const GOOGLE = {
+  CSP_SCRIPT: 'https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/',
+  CSP_FRAME: 'https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/',
+  CSP_CONNECT: 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google.com/recaptcha/',
+};
+
 const log = (m) => console.log(`[mila] ${m}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const idOf = (user) => ({ uid: Number(execFileSync('id', ['-u', user])), gid: Number(execFileSync('id', ['-g', user])) });
@@ -31,7 +40,13 @@ const MILA = idOf('mila');
 const PG = idOf('postgres');
 
 // ------------------------------------------------------------ the waiting page
+const SMS = !!env.FIREBASE_WEB_CONFIG?.trim();
+const smsBroken = SMS && (/PRIVATE KEY|private_key/.test(env.FIREBASE_WEB_CONFIG)
+  ? 'FIREBASE_WEB_CONFIG holds a private key. Remove it here, delete that key in the Google console, and paste the firebaseConfig block instead.'
+  : !['apiKey', 'authDomain', 'projectId', 'appId'].every((k) => env.FIREBASE_WEB_CONFIG.includes(k))
+    && 'FIREBASE_WEB_CONFIG is not complete. Paste the whole firebaseConfig block from the Firebase console, or remove the variable.');
 const missing = [
+  smsBroken,
   !/^\d{6}$/.test(env.TEST_LOGIN_CODE ?? '') && 'Add a variable named TEST_LOGIN_CODE with 6 digits of your choice.',
   !DOMAIN && 'Under Settings, Networking, tap Generate Domain.',
   !(MEDIA_HOST && MEDIA_PORT) && 'Under Settings, Networking, add a TCP Proxy for port 7881.',
@@ -75,7 +90,8 @@ const base = { PATH: env.PATH, HOME: '/tmp', TZ: 'UTC' };
 const appEnv = {
   ...base, ...secrets, NODE_ENV: 'staging', HOST: '127.0.0.1', PORT: '3000', LOG_LEVEL: env.LOG_LEVEL || 'warn',
   DATABASE_URL: `${db}?connection_limit=8`, DIRECT_DATABASE_URL: db, REDIS_URL: `redis://:${REDIS_PASSWORD}@127.0.0.1:6379/0`,
-  PHONE_ENC_ACTIVE_VERSION: '1', AUTH_PROVIDERS: 'otp', TEST_LOGIN_CODE: env.TEST_LOGIN_CODE,
+  PHONE_ENC_ACTIVE_VERSION: '1', AUTH_PROVIDERS: SMS ? 'otp,firebase' : 'otp', TEST_LOGIN_CODE: env.TEST_LOGIN_CODE,
+  ...(SMS ? { FIREBASE_WEB_CONFIG: env.FIREBASE_WEB_CONFIG } : {}),
   STORAGE_DRIVER: 'local', LOCAL_STORAGE_DIR: `${DATA}/storage`, PUBLIC_API_URL: `https://${DOMAIN}`,
   LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_PUBLIC_URL: `wss://${DOMAIN}`, BOT_LIVEKIT_URL: 'ws://127.0.0.1:7880',
   RUN_WORKERS_IN_API: 'true', SEED_USERS: '40', SEED_PHOTOS_DIR: '/srv/seed-photos', NODE_OPTIONS: '--max-old-space-size=220',
@@ -190,7 +206,7 @@ logging:
     w.close(r);
     w.closeAllConnections();
   })));
-  start('web', 'caddy', ['run', '--config', '/srv/one/Caddyfile', '--adapter', 'caddyfile'], { childEnv: { ...base, WEB_ADDRESS: WEB_PORTS.map((p) => `:${p}`).join(', ') } });
+  start('web', 'caddy', ['run', '--config', '/srv/one/Caddyfile', '--adapter', 'caddyfile'], { childEnv: { ...base, WEB_ADDRESS: WEB_PORTS.map((p) => `:${p}`).join(', '), ...(SMS ? GOOGLE : {}) } });
   log(`ready: https://${DOMAIN}`);
 } catch (e) {
   log(e.message);

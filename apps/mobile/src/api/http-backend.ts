@@ -1,6 +1,6 @@
-import type { TokenPair } from '@mila/shared';
+import type { OtpStartResult, TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
-import { confirmSms, firebaseOn, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
+import { confirmSms, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
 import { API_URL } from './config';
 import { ApiError } from './errors';
@@ -9,6 +9,8 @@ import type { Backend } from './types';
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
+/** The number whose code comes by SMS. The server decides, because test numbers use its own code. */
+let smsTo: string | null = null;
 let trading: Promise<TokenPair> | null = null;
 /** Trades Firebase's proof of the number for our own session. One at a time: Android may read the SMS while someone types it. */
 const signInWithProof = () =>
@@ -23,12 +25,14 @@ const signInWithProof = () =>
 
 export const httpBackend: Backend = {
   async startOtp(phone) {
-    if (!firebaseOn) return api('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false });
-    await sendSms(phone);
+    const r = await api<OtpStartResult>('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false });
+    smsTo = r.via === 'sms' ? phone : null;
+    if (r.via === 'code') return { devCode: r.devCode };
+    await sendSms(phone, r.firebase);
     return {};
   },
   async verifyOtp(phone, code) {
-    if (firebaseOn) {
+    if (smsTo === phone) {
       await confirmSms(phone, code);
       return signInWithProof();
     }

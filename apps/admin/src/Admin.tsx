@@ -9,6 +9,7 @@ const LABELS: Record<string, [label: string, hint: string]> = {
   discover_enabled: ['Discover', 'Off: nobody can swipe.'],
   live_audio_enabled: ['Audio match', 'Off: nobody can join. Calls in progress finish.'],
   live_chat_enabled: ['Random chat', 'Off: nobody can join. Chats in progress finish.'],
+  sms_per_day: ['Sign-in SMS a day', 'For everyone together. Each one costs money.'],
   swipes_per_day: ['Swipes a day', 'Per person'],
   audio_per_day: ['Audio matches a day', 'Per person'],
   chat_per_day: ['Random chats a day', 'Per person'],

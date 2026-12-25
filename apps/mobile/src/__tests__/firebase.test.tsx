@@ -65,17 +65,21 @@ const PAIR = { accessToken: 'at', refreshToken: 'rt', accessExpiresAt: '', isNew
 const calls: { path: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
 const at = (path: string) => calls.filter((c) => c.path === path);
 const PHONE = '+919847012345';
+const ok = (body: object) => ({ status: 200, ok: true, json: async () => body });
+const server = { start: (): object => ok({ via: 'sms', firebase: null }) };
 
 beforeEach(async () => {
   await tokens.clear();
   await SecureStore.setItemAsync('mila.device', 'test-device-1');
   Object.assign(mockFb, { user: null, sent: [], sendError: null, appCheck: 'attested', permission: -1, answer: 1 });
   calls.length = 0;
+  server.start = () => ok({ via: 'sms', firebase: null });
   mockNavigate.mockClear();
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname;
     calls.push({ path, body: init?.body ? JSON.parse(init.body as string) : {}, headers: init?.headers as Record<string, string> });
-    return { status: path === '/v1/auth/firebase' ? 200 : 204, ok: true, json: async () => PAIR } as Response;
+    if (path === '/v1/auth/otp/start') return server.start() as Response;
+    return { status: path.startsWith('/v1/auth/') ? 200 : 204, ok: true, json: async () => PAIR } as Response;
   }) as unknown as typeof fetch;
 });
 const wrap = (ui: React.ReactNode) => render(<ThemeProvider scheme="light"><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: 0 }, mutations: { gcTime: 0 } } })}>{ui}</QueryClientProvider></ThemeProvider>);
@@ -84,7 +88,7 @@ describe('SMS sign-in through Firebase', () => {
   it('sends the SMS from the phone, trades the proof for our own session and forgets the Firebase one', async () => {
     await httpBackend.startOtp(PHONE);
     expect(mockFb.sent).toEqual([PHONE]);
-    expect(calls).toHaveLength(0);
+    expect(at('/v1/auth/otp/start')).toHaveLength(1); // the server's limits come first
     expect((await httpBackend.verifyOtp(PHONE, '123456')).isNewUser).toBe(true);
     expect(at('/v1/auth/firebase')).toHaveLength(1);
     expect(at('/v1/auth/firebase')[0]!.body).toMatchObject({ idToken: 'firebase-id-token-1234567890', platform: 'ios' });
@@ -109,6 +113,20 @@ describe('SMS sign-in through Firebase', () => {
     await httpBackend.startOtp(PHONE);
     await expect(httpBackend.verifyOtp(PHONE, '000000')).rejects.toBeInstanceOf(ApiError);
     expect(at('/v1/auth/firebase')).toHaveLength(0);
+  });
+
+  it('sends nothing when the server says the limit is reached', async () => {
+    server.start = () => ({ status: 429, ok: false, json: async () => ({ error: { code: 'RATE_LIMITED', message: 'Too many codes', retryable: true, correlationId: 'c' } }) });
+    await expect(httpBackend.startOtp(PHONE)).rejects.toMatchObject({ status: 429 });
+    expect(mockFb.sent).toEqual([]);
+  });
+
+  it('uses the server code for the numbers the server handles itself', async () => {
+    server.start = () => ok({ via: 'code', expiresInSeconds: 300 });
+    await httpBackend.startOtp('+919999000001');
+    await httpBackend.verifyOtp('+919999000001', '482913');
+    expect(mockFb.sent).toEqual([]);
+    expect(at('/v1/auth/otp/verify')[0]!.body).toMatchObject({ code: '482913' });
   });
 
   it('signs in by itself when Android reads the SMS, and only once', async () => {

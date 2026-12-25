@@ -170,6 +170,8 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Your phone number, to sign you in and to keep one account per person. We store it encrypted and never show it to other people.",
               "Your date of birth, to check that you are 18 or older. Other people see only your age.",
               "Your profile: first name, gender, city, what you are looking for, photos, answers to prompts and interests.",
+              "Your matching answers: what you tell us about your personality and the kind of relationship you want. We use them to suggest people you may get on with.",
+              "Only if you agree to it separately: your answers about faith, children, smoking and drinking. We use them only for matching and never show them to anyone. You can delete them at any time, and MILA works without them.",
               "Your preferences: the genders, ages, cities and intentions you want to see. These can suggest your sexual orientation, so we use them only to choose whom to show you, and never show them to anyone.",
               "What you do in MILA: likes and passes, matches, messages, random chat lines, your choices after a call or chat, blocks and reports.",
               "Technical data: device type, sign-in times, IP address, and a code that lets us send notifications to your phone."
@@ -212,7 +214,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Other members see your first name, age, city, intention, photos, prompts and interests. In audio match and random chat they see only a blurred photo until you match.",
               "People you match with see the messages you send them.",
               "Our moderators see reported profiles and chat lines when they review a report. Only a few administrators can see a phone number, and each time is logged.",
-              "Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). Google also keeps phone numbers used for sign-in codes to prevent spam and abuse. They may use the data only to provide that service.",
+              "Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). Google also keeps phone numbers used for sign-in codes to prevent spam and abuse. In a browser, Google's reCAPTCHA checks that you are a person before a code is sent, and collects technical data about your device to do so. They may use the data only to provide that service.",
               "Police, courts or other authorities, when the law requires it."
             ]
           },
@@ -235,7 +237,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
             ]
           },
           {
-            "p": "When you delete your account, your profile disappears at once. After 30 days we erase your phone number, date of birth, photos, profile, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties."
+            "p": "When you delete your account, your profile disappears at once. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties."
           }
         ]
       },

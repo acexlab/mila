@@ -27,6 +27,19 @@ export const firebaseLoginSchema = z.object({
   platform: z.enum(Platform),
 });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20).max(256) });
+/** Public by design: Firebase puts these in every web page that uses it. */
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+  /** Local tests only. */
+  emulator?: string;
+}
+/** How the code reaches the person: from our server, or by SMS that the app asks Firebase to send. */
+export type OtpStartResult =
+  | { via: 'code'; expiresInSeconds: number; devCode?: string }
+  | { via: 'sms'; firebase: FirebaseWebConfig | null };
 export type OtpStartInput = z.infer<typeof otpStartSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type FirebaseLoginInput = z.infer<typeof firebaseLoginSchema>;

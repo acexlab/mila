@@ -21,5 +21,7 @@ export const APP_CONFIG_DEFAULTS = {
   live_chat_enabled: true,
   discover_enabled: true,
   login_enabled: true,
+  /** Every SMS costs money. Test numbers don't count. */
+  sms_per_day: 100,
 } as const;
 export type AppConfigKey = keyof typeof APP_CONFIG_DEFAULTS;

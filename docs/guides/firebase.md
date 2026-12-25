@@ -1,4 +1,6 @@
-# Turn on real SMS sign-in and notifications (Firebase)
+# Real SMS sign-in and notifications in the installed app (Firebase)
+
+For the version that runs in Safari, follow [sms-sign-in.md](sms-sign-in.md) instead. It needs less, and no private key.
 
 The code is ready and stays off until the files below exist. The test server with fake people doesn't need any of this.
 
@@ -22,7 +24,7 @@ first. App Check and notifications are free.
 7. iPhone (needs the paid Apple Developer account): add an iOS app with bundle ID `app.mila.dating`, download
    **GoogleService-Info.plist**, and upload an APNs key under **Cloud Messaging**. Without the key, iPhones get no notifications.
 8. **App Check**: register the Android app with Play Integrity and the iPhone app with App Attest.
-9. **Project settings → Service accounts → Generate new private key**. This file is a password for the whole project. It goes
+9. Only for notifications and App Check: **Project settings → Service accounts → Generate new private key**. This file is a password for the whole project. It goes
    on the server only: never into GitHub, a chat or the app.
 
 ## 2. In the app build
@@ -34,11 +36,11 @@ first. App Check and notifications are free.
 
 Then run **Android test APK** with the server address and tick **Real SMS sign-in**. `apps/mobile/app.config.ts` adds Firebase
 only to the platforms whose file is present. A build without the files has no Firebase code inside and signs in with the
-server's test code.
+server's test code, so it can't sign in to a server where SMS is on.
 
 ## 3. On the server
 
-1. Put the private key at `/opt/mila/infra/beta/secrets/firebase.json`, readable by the container:
+1. For notifications and App Check, put the private key at `/opt/mila/infra/beta/secrets/firebase.json`, readable by the container:
    `sudo chown 1000 secrets/firebase.json && sudo chmod 400 secrets/firebase.json`
 2. In `/opt/mila/infra/beta/.env`:
 
@@ -48,7 +50,7 @@ server's test code.
    GOOGLE_APPLICATION_CREDENTIALS=/secrets/firebase.json
    ```
 
-   `AUTH_PROVIDERS=otp,firebase` accepts both, so an app with the test code keeps working while you try this.
+   `AUTH_PROVIDERS=otp,firebase` keeps the test code for the fake people only. Real numbers get an SMS.
 3. `sudo docker compose up -d`
 
 `APP_CHECK_ENFORCE=true` makes the server refuse apps that can't prove they are the real MILA. Production requires it. Leave it

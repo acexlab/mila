@@ -1,4 +1,4 @@
-import { LEGAL_DOCS, type LegalContact } from '@mila/shared';
+import { LEGAL_DOCS, type FirebaseWebConfig, type LegalContact } from '@mila/shared';
 import { z } from 'zod';
 
 const bool = z
@@ -15,6 +15,22 @@ const key32 = z
 
 /** An empty value in .env means "not set". */
 const optionalText = z.string().optional().transform((v) => v?.trim() || undefined);
+
+/** Accepts the block as copied from the Firebase console, comments and all, or as JSON. */
+function webConfig(text: string | undefined, ctx: z.RefinementCtx): FirebaseWebConfig | undefined {
+  if (!text) return undefined;
+  if (/PRIVATE KEY|private_key/.test(text)) {
+    ctx.addIssue({ code: 'custom', message: 'this holds a private key. Delete that key in the Google console, and paste the firebaseConfig block of the web app instead' });
+    return z.NEVER;
+  }
+  const pick = (name: string) => new RegExp(`${name}["']?\\s*:\\s*["'“”‘’]([^"'“”‘’\\s]+)["'“”‘’]`).exec(text)?.[1];
+  const [apiKey, authDomain, projectId, appId] = ['apiKey', 'authDomain', 'projectId', 'appId'].map(pick);
+  if (!apiKey || !authDomain || !projectId || !appId) {
+    ctx.addIssue({ code: 'custom', message: 'paste the whole firebaseConfig block from the Firebase console' });
+    return z.NEVER;
+  }
+  return { apiKey, authDomain, projectId, appId };
+}
 
 export const envSchema = z
   .object({
@@ -49,7 +65,11 @@ export const envSchema = z
     }),
     PHONE_ENC_ACTIVE_VERSION: z.coerce.number().int().positive(),
     AUTH_PROVIDERS: csv.pipe(z.array(z.enum(['otp', 'firebase'])).min(1)),
-    FIREBASE_PROJECT_ID: z.string().optional(),
+    FIREBASE_PROJECT_ID: optionalText,
+    /** The firebaseConfig block from the Firebase console, for SMS sign-in in the browser. */
+    FIREBASE_WEB_CONFIG: optionalText.transform(webConfig),
+    /** Local tests only: the emulator accepts forged sign-ins. */
+    FIREBASE_AUTH_EMULATOR_HOST: optionalText,
     APP_CHECK_ENFORCE: bool,
     STORAGE_DRIVER: z.enum(['s3', 'local']).default('s3'),
     LOCAL_STORAGE_DIR: z.string().default('./.storage'),
@@ -75,6 +95,7 @@ export const envSchema = z
     GRIEVANCE_OFFICER_NAME: optionalText,
     GRIEVANCE_EMAIL: optionalText.pipe(z.string().email().optional()),
   })
+  .transform((e) => ({ ...e, FIREBASE_PROJECT_ID: e.FIREBASE_PROJECT_ID ?? e.FIREBASE_WEB_CONFIG?.projectId }))
   .superRefine((e, ctx) => {
     if (!e.PHONE_ENC_KEYS.has(e.PHONE_ENC_ACTIVE_VERSION)) {
       ctx.addIssue({ code: 'custom', message: 'PHONE_ENC_ACTIVE_VERSION has no key in PHONE_ENC_KEYS' });
@@ -88,6 +109,7 @@ export const envSchema = z
       ctx.addIssue({ code: 'custom', message: 'TEST_LOGIN_CODE is for staging only' });
     }
     if (e.NODE_ENV === 'staging' || e.NODE_ENV === 'production') {
+      if (e.FIREBASE_AUTH_EMULATOR_HOST) ctx.addIssue({ code: 'custom', message: 'FIREBASE_AUTH_EMULATOR_HOST is not allowed online' });
       if (e.LIVEKIT_API_SECRET.length < 32) ctx.addIssue({ code: 'custom', message: 'LIVEKIT_API_SECRET must be at least 32 characters' });
     }
     if (e.NODE_ENV === 'production') {

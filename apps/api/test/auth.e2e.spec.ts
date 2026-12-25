@@ -131,6 +131,61 @@ describe('A01/A01b/P01/P02 auth, sessions and phone privacy', () => {
     });
   });
 
+  describe('SMS sign-in on the test server', () => {
+    const WEB = { apiKey: 'AIza-public', authDomain: 'mila-test.firebaseapp.com', projectId: 'mila-test', appId: '1:1:web:1' };
+    const start = (phone: string, ip = '10.0.0.1') => ctx.http.post('/v1/auth/otp/start').set('X-Forwarded-For', ip).send({ phone });
+    let env: { TEST_LOGIN_CODE?: string; FIREBASE_WEB_CONFIG?: typeof WEB };
+    beforeEach(async () => {
+      const { ENV } = await import('../src/config/env');
+      env = ctx.app.get(ENV);
+      env.TEST_LOGIN_CODE = '482913';
+      env.FIREBASE_WEB_CONFIG = WEB;
+      ctx.app.getHttpAdapter().getInstance().set('trust proxy', 1); // as on the server
+    });
+    afterEach(() => {
+      delete env.TEST_LOGIN_CODE;
+      delete env.FIREBASE_WEB_CONFIG;
+      ctx.app.getHttpAdapter().getInstance().set('trust proxy', false);
+    });
+
+    it('sends real numbers to Firebase and never accepts the shared test code for them', async () => {
+      const phone = nextPhone();
+      const r = await start(phone).expect(200);
+      expect(r.body).toEqual({ via: 'sms', firebase: WEB });
+      expect(await ctx.prisma.otpChallenge.count()).toBe(0);
+      await ctx.http.post('/v1/auth/otp/verify').send({ phone, code: '482913', deviceId: 'device-123456', platform: 'web' }).expect(400);
+    });
+
+    it('keeps the test code for the fake people', async () => {
+      expect((await start('+919999000001').expect(200)).body.via).toBe('code');
+      await ctx.http.post('/v1/auth/otp/verify').send({ phone: '+919999000001', code: '482913', deviceId: 'device-123456', platform: 'web' }).expect(200);
+    });
+
+    it('refuses a test code asked for before SMS was turned on', async () => {
+      const phone = nextPhone();
+      delete env.TEST_LOGIN_CODE;
+      const dev = await start(phone).expect(200);
+      env.TEST_LOGIN_CODE = '482913';
+      await ctx.http.post('/v1/auth/otp/verify').send({ phone, code: dev.body.devCode, deviceId: 'device-123456', platform: 'web' }).expect(400);
+    });
+
+    it('limits SMS per number, per network and for the whole day', async () => {
+      const phone = nextPhone();
+      for (let i = 0; i < 3; i++) await start(phone, `10.0.1.${i}`).expect(200);
+      await start(phone, '10.0.1.9').expect(429);
+      // One household or one rented server gets a whole IPv6 /64, so changing the last half doesn't help.
+      for (let i = 0; i < 10; i++) await start(nextPhone(), `2001:db8:1:1::${i + 1}`).expect(200);
+      await start(nextPhone(), '2001:db8:1:1:ffff::1').expect(429);
+      await start(nextPhone(), '2001:db8:1:2::1').expect(200);
+      await ctx.prisma.appConfig.upsert({ where: { key: 'sms_per_day' }, create: { key: 'sms_per_day', value: 15 }, update: { value: 15 } });
+      ctx.config.invalidate();
+      await start(nextPhone(), '10.0.2.1').expect(200); // number 15 today
+      const full = await start(nextPhone(), '10.0.2.2').expect(429);
+      expect(full.body.error.message).toMatch(/today/);
+      await start('+919999000001', '10.0.2.3').expect(200); // costs nothing
+    });
+  });
+
   it('App Check: missing or invalid attestation is NOT_ELIGIBLE when enforced', async () => {
     const { ENV } = await import('../src/config/env');
     const e = ctx.app.get(ENV) as { APP_CHECK_ENFORCE: boolean };

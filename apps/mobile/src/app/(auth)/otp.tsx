@@ -49,7 +49,7 @@ export default function Otp() {
         </Pressable>
         <TextInput
           ref={input} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, LEN))} autoFocus keyboardType="number-pad"
-          textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={LEN} style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }}
+          textContentType="oneTimeCode" autoComplete={Platform.OS === 'web' ? 'one-time-code' : 'sms-otp'} maxLength={LEN} style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }}
         />
         {verify.error ? <T v="foot" color={brand.red}>{ApiError.message(verify.error)}</T> : null}
         {__DEV__ && dev ? <T v="foot">Dev code: {dev}</T> : null}

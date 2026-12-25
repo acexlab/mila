@@ -41,7 +41,7 @@ Stay on the call for the full minute to reach "Keep in touch?". Leaving early en
 - **Data:** without a volume, every new deploy starts empty again: accounts, photos and chats are gone. To keep
   them, add a volume mounted at `/data`.
 - **Leaving Safari for more than 10 seconds ends a call,** and the phone must stay unlocked. That is how iPhone browsers work.
-- **No push notifications and no real SMS** in this build.
+- **No push notifications** in this build. Real SMS codes are optional: [sms-sign-in.md](sms-sign-in.md).
 - Safari asks for the microphone again now and then. Choose Allow.
 
 ## How it works
