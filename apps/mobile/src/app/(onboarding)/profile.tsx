@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import type { MeDto } from '@mila/shared';
-import { ApiError, backend, type Catalog } from '../../api';
+import { ApiError, backend, MOCK, type Catalog } from '../../api';
 import { Bottom, Button, Chip, Gradient, Input, Loading, NavBar, PressScale, Progress, Section, T } from '../../components/ui';
 import { pickPhoto } from '../../lib/photos';
 import { qk, useCatalog, useMe } from '../../state/queries';
@@ -83,7 +83,7 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
   });
 
   const prompt = cat.prompts.find((p) => p.id === promptId);
-  const ready = name.trim().length >= 1 && answer.trim().length >= 1 && interests.length >= MIN_INTERESTS && (editing || photoCount >= MIN_APPROVED_PHOTOS);
+  const ready = name.trim().length >= 1 && answer.trim().length >= 1 && interests.length >= MIN_INTERESTS && (editing || MOCK || photoCount >= MIN_APPROVED_PHOTOS);
 
   const tile = (pos: number, big?: boolean) => (
     <Tile pos={pos} big={big} uri={local[pos] ?? slot(pos)?.url} state={slot(pos)?.state} busy={uploading === pos} onPress={(p) => void addPhoto(p)} />
@@ -99,7 +99,7 @@ function ProfileForm({ me, cat }: { me: MeDto; cat: Catalog }) {
           <View style={{ flex: 2 }}>{tile(0, true)}</View>
           <View style={{ flex: 1, gap: 8 }}>{tile(1)}{tile(2)}</View>
         </View>
-        <T v="foot" style={{ marginTop: -8 }}>Add at least 2 photos. Clear face, no group shots. Every photo is reviewed.</T>
+        <T v="foot" style={{ marginTop: -8 }}>Add at least 2 photos. Clear face, no group shots. Every photo is reviewed.{MOCK ? ' You can skip this in the demo.' : ''}</T>
         <Section title="First name">
           <Input value={name} onChangeText={setName} maxLength={20} autoCapitalize="words" textContentType="givenName" accessibilityLabel="First name" />
         </Section>

@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import sharp from 'sharp';
-import { LEGAL_VERSIONS } from '@mila/shared';
+import { LEGAL_VERSIONS, questionsFor } from '@mila/shared';
 import { AppModule } from '../src/app.module';
 import { newId } from '../src/common/ids';
 import { PhoneCryptoService } from '../src/infra/phone-crypto.service';
@@ -59,6 +59,18 @@ async function portrait(person: number, photo: number, name: string, woman: bool
   return sharp(Buffer.from(portraitSvg(person, photo, woman))).jpeg({ quality: 85 }).toBuffer();
 }
 
+/** Answers like a real sign-up would give, from their own random stream so the rest of the seed stays the same. */
+function answersFor(person: number, intent: string, interestSlugs: string[]) {
+  let s = person * 7919 + 17;
+  const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const rows = questionsFor({ intent, interestSlugs }).map((q) => ({
+    questionId: q.id, priority: false,
+    optionIds: [...q.options].map((o) => ({ id: o.id, k: r() })).sort((a, b) => a.k - b.k).slice(0, q.max).map((o) => o.id),
+  }));
+  for (let i = 0; i < 3; i++) rows[Math.floor(r() * rows.length)]!.priority = true;
+  return rows;
+}
+
 async function main() {
   WorkersService.disabled = true;
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
@@ -74,17 +86,27 @@ async function main() {
   async function makeUser(i: number, phone: string, spec: { name: string; gender: 'man' | 'woman'; show: ('man' | 'woman' | 'non_binary')[]; age: number; city?: number }) {
     const phoneHash = phones.hash(phone);
     const existing = await prisma.user.findUnique({ where: { phoneHash } });
-    if (existing) return existing.id;
+    if (existing) {
+      // People seeded before the questions existed get answers too.
+      if (!(await prisma.matchAnswer.count({ where: { userId: existing.id } }))) {
+        const [p, ints] = await Promise.all([prisma.profile.findUnique({ where: { userId: existing.id } }), prisma.userInterest.findMany({ where: { userId: existing.id }, include: { interest: true } })]);
+        await prisma.matchAnswer.createMany({ data: answersFor(i, p?.intent ?? 'long_term', ints.map((x) => x.interest.slug)).map((a) => ({ ...a, userId: existing.id })) });
+      }
+      return existing.id;
+    }
     const id = newId();
     const { enc, version } = phones.encrypt(phone);
     const birthDate = new Date(Date.UTC(new Date().getUTCFullYear() - spec.age, Math.floor(rand() * 12), 1 + Math.floor(rand() * 27)));
     const cityId = spec.city ?? pick(cities).id;
     await prisma.user.create({ data: { id, phoneHash, phoneEnc: enc, phoneKeyVersion: version, phoneVerifiedAt: new Date(), lastActiveAt: new Date(Date.now() - rand() * 6 * 86400_000) } });
     await prisma.ageVerification.create({ data: { id: newId(), userId: id, provider: 'mock', status: 'passed', birthDate, ageYears: spec.age, verifiedAt: new Date() } });
-    await prisma.profile.create({ data: { userId: id, firstName: spec.name, birthDate, gender: spec.gender, intent: pick(['long_term', 'figuring_it_out', 'friendship_first'] as const), cityId } });
+    const intent = pick(['long_term', 'figuring_it_out', 'friendship_first'] as const);
+    await prisma.profile.create({ data: { userId: id, firstName: spec.name, birthDate, gender: spec.gender, intent, cityId } });
     const ps = pickN(prompts, 2);
     await prisma.profilePrompt.createMany({ data: ps.map((p, pos) => ({ userId: id, position: pos, promptId: p.id, answer: pick(ANSWERS) })) });
-    await prisma.userInterest.createMany({ data: pickN(interests, 3 + Math.floor(rand() * 4)).map((x) => ({ userId: id, interestId: x.id })) });
+    const into = pickN(interests, 3 + Math.floor(rand() * 4));
+    await prisma.userInterest.createMany({ data: into.map((x) => ({ userId: id, interestId: x.id })) });
+    await prisma.matchAnswer.createMany({ data: answersFor(i, intent, into.map((x) => x.slug)).map((a) => ({ ...a, userId: id })) });
     await prisma.preference.create({ data: { userId: id, showGenders: spec.show, ageMin: 18, ageMax: 99, intents: [], cityIds: [] } });
     for (const [doc, v] of Object.entries(LEGAL_VERSIONS)) await prisma.consent.create({ data: { id: newId(), userId: id, doc: doc as 'terms', version: v } });
     const nPhotos = 2 + Math.floor(rand() * 3);

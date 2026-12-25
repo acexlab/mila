@@ -47,7 +47,7 @@ export default function MatchScreen() {
           </T>
           <T v="hero" color="#fff" style={{ fontSize: 48, lineHeight: 52, marginTop: 6 }} accessibilityRole="header">It's a match!</T>
           <T v="sub" color="rgba(255,255,255,0.72)" style={{ textAlign: 'center', maxWidth: 280, marginTop: 8 }}>
-            You and {partnerName} both said yes. Say something better than "hi".
+            You and {partnerName} both said yes. {m?.commonGround[0] ? `${m.commonGround[0]}, so start there.` : 'Say something better than "hi".'}
           </T>
         </Animated.View>
         <View style={{ height: 250, alignItems: 'center', justifyContent: 'center' }}>

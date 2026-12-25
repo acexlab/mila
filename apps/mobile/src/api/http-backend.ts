@@ -1,4 +1,4 @@
-import type { OtpStartResult, TokenPair } from '@mila/shared';
+import { PRIVATE_ANSWERS_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
 import { confirmSms, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
@@ -109,6 +109,10 @@ export const httpBackend: Backend = {
   liveDecide: (id, decision) => api(`/v1/live/sessions/${id}/decision`, { method: 'POST', body: { decision } }),
   liveMessages: (id, after) => api(`/v1/live/sessions/${id}/messages${after ? `?after=${encodeURIComponent(after)}` : ''}`),
   liveSend: (id, clientMsgId, body) => api(`/v1/live/sessions/${id}/messages`, { method: 'POST', body: { clientMsgId, body } }),
+  matchAnswers: () => api('/v1/me/match-answers'),
+  saveMatchAnswers: async (b) => void (await api('/v1/me/match-answers', { method: 'PUT', body: b })),
+  savePrivateAnswers: async (answers) => void (await api('/v1/me/private-answers', { method: 'PUT', body: { consentVersion: PRIVATE_ANSWERS_CONSENT_VERSION, answers } })),
+  deletePrivateAnswers: async () => void (await api('/v1/me/private-answers', { method: 'DELETE' })),
 };
 
 export { API_URL };

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { MATCH_QUESTIONS, PRIVATE_QUESTIONS } from '@mila/shared';
 import { newId } from '../../common/ids';
 import { AuditService } from '../../infra/audit.service';
 import { PhoneCryptoService } from '../../infra/phone-crypto.service';
@@ -88,6 +89,7 @@ export class ExportService {
         profile: { include: { city: true } }, preferences: true, consents: true, sessions: true, ageChecks: true, dailyUsage: true, grievances: true,
         photos: { orderBy: { position: 'asc' } }, prompts: { include: { prompt: true }, orderBy: { position: 'asc' } },
         interests: { include: { interest: true } }, swipesMade: true, blocksMade: true, reportsMade: true,
+        matchAnswers: true, privateConsent: { include: { answers: true } },
       },
     });
     const mine = { OR: [{ userLo: userId }, { userHi: userId }] };
@@ -103,6 +105,10 @@ export class ExportService {
     const cityName = new Map(cities.map((c) => [c.id, c.name]));
     const decided = new Map(decisions.map((d) => [d.sessionId, d.decision]));
     const day = (d: Date | null | undefined) => d?.toISOString().slice(0, 10) ?? null;
+    const said = (a: { questionId: string; optionIds: string[] }) => {
+      const q = [...MATCH_QUESTIONS, ...PRIVATE_QUESTIONS].find((x) => x.id === a.questionId);
+      return { question: q?.title.replace(', {name}', '') ?? a.questionId, answer: a.optionIds.map((id) => q?.options.find((o) => o.id === id)?.label ?? id) };
+    };
     return {
       about: 'Everything MILA holds about you. Other people are left out to protect their privacy.',
       generatedAt: new Date(),
@@ -113,6 +119,8 @@ export class ExportService {
       },
       prompts: u.prompts.map((p) => ({ question: p.prompt.text, answer: p.answer })),
       interests: u.interests.map((i) => i.interest.label),
+      signUpAnswers: u.matchAnswers.map((a) => ({ ...said(a), mattersMost: a.priority })),
+      privateAnswers: u.privateConsent && { consentVersion: u.privateConsent.version, acceptedAt: u.privateConsent.acceptedAt, answers: u.privateConsent.answers.map(said) },
       preferences: u.preferences && {
         showGenders: u.preferences.showGenders, ageMin: u.preferences.ageMin, ageMax: u.preferences.ageMax, intents: u.preferences.intents,
         cities: u.preferences.cityIds.map((id) => cityName.get(id)), paused: u.preferences.paused,

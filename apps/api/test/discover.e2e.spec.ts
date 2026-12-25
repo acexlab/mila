@@ -35,7 +35,7 @@ describe('D01 quotas, D02 candidates, D03 swipes, C02 chat, S01 safety', () => {
       expect(ids(r.body)).not.toContain(x.userId);
     }
     const card = r.body.profiles[0];
-    expect(Object.keys(card).sort()).toEqual(['age', 'city', 'firstName', 'intent', 'interests', 'photos', 'prompts', 'sharedInterestIds', 'userId', 'verified']);
+    expect(Object.keys(card).sort()).toEqual(['age', 'city', 'commonGround', 'firstName', 'intent', 'interests', 'photos', 'prompts', 'sharedInterestIds', 'userId', 'verified']);
   });
 
   it('paginates with a stable cursor', async () => {

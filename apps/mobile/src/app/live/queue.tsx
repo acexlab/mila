@@ -1,3 +1,4 @@
+import { MATCH_QUESTIONS } from '@mila/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,7 +8,7 @@ import { backend, type Mode } from '../../api';
 import { MyPhoto } from '../../components/MyPhoto';
 import { Bottom, Button, Glow, T } from '../../components/ui';
 import { useHeartbeat, useLiveCurrent } from '../../features/live/useLive';
-import { qk, useCatalog, useMe } from '../../state/queries';
+import { qk, useCatalog, useMatchAnswers, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
 
 function Ring({ i }: { i: number }) {
@@ -20,13 +21,19 @@ function Ring({ i }: { i: number }) {
   return <Animated.View style={[styles.ring, s]} />;
 }
 
-const STEPS = (city: string) => [`Looking for people near ${city}…`, 'Checking who shares your interests…', 'Almost there…'];
+const STEPS = (city: string, topics: string) => [
+  `Looking for people near ${city}…`, topics ? `Comparing your answers on ${topics}…` : 'Checking who shares your interests…', 'Almost there…',
+];
 
 export default function Queue() {
   const { mode } = useLocalSearchParams<{ mode: Mode }>();
   const qc = useQueryClient();
   const me = useMe();
   const cat = useCatalog();
+  const mine = useMatchAnswers().data;
+  // What the person marked as most important, or else what they answered first.
+  const ids = mine ? (mine.priorities.length ? mine.priorities : Object.keys(mine.answers).slice(0, 2)) : [];
+  const topics = MATCH_QUESTIONS.filter((q) => ids.includes(q.id)).map((q) => (q.id === 'sunday' ? q.topic : q.topic.toLowerCase())).join(' and ');
   const cur = useLiveCurrent(true);
   const [step, setStep] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -75,7 +82,7 @@ export default function Queue() {
           </View>
         </View>
         <T v="sub" color="rgba(255,255,255,0.72)" style={{ textAlign: 'center', minHeight: 60 }} accessibilityLiveRegion="polite">
-          {timedOut ? 'Try again in a minute, or browse Discover.' : STEPS(city)[step]}
+          {timedOut ? 'Try again in a minute, or browse Discover.' : STEPS(city, topics)[step]}
         </T>
       </View>
       <Bottom>

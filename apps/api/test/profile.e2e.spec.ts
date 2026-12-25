@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { LEGAL_VERSIONS } from '@mila/shared';
+import { LEGAL_VERSIONS, questionsFor } from '@mila/shared';
 import { PhotoProcessor } from '../src/modules/photos/photo-processor';
 import { StorageService } from '../src/infra/storage.service';
 import { createApp, login, makeUser, resetDb, bearer, type Ctx } from './helpers';
@@ -52,6 +52,10 @@ describe('A02 age check, A03 profile, A04 photos', () => {
     const legal = await ctx.http.get('/v1/legal/current').expect(200);
     await ctx.http.post('/v1/me/consents').set(h).send({ consents: Object.entries(legal.body.versions).map(([doc, version]) => ({ doc, version })) }).expect(200);
     let me = await ctx.http.get('/v1/me').set(h).expect(200);
+    expect(me.body.missing).toEqual(['questions', 'photos']);
+    const answers = questionsFor({ intent: 'long_term', interestSlugs: [] }).slice(0, 8).map((q) => ({ questionId: q.id, optionIds: [q.options[0]!.id] }));
+    await ctx.http.put('/v1/me/match-answers').set(h).send({ answers, priorities: ['sunday'] }).expect(200);
+    me = await ctx.http.get('/v1/me').set(h).expect(200);
     expect(me.body.missing).toEqual(['photos']);
     expect(me.body.profile.age).toBe(27);
     expect(me.body.profile).not.toHaveProperty('birthDate');

@@ -8,3 +8,4 @@ export * from './time';
 export * from './legal';
 export * from './legal-markdown';
 export * from './legal-texts';
+export * from './match-questions';

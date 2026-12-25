@@ -6,6 +6,7 @@ import { PrismaService } from '../../infra/prisma.service';
 import { RateLimitService } from '../../infra/rate-limit.service';
 import { RedisService } from '../../infra/redis.service';
 import { UsageService } from '../../infra/usage.service';
+import { MatchAnswersService } from '../match-answers/match-answers.service';
 import { queueKey, ticketKey, timeoutKey, TICKET_TTL_SECONDS, toHash, fromHash, type Ticket } from './tickets';
 
 export type LiveMode = 'audio' | 'chat';
@@ -18,6 +19,7 @@ export class LiveQueueService {
     private readonly config: AppConfigService,
     private readonly usage: UsageService,
     private readonly rl: RateLimitService,
+    private readonly answers: MatchAnswersService,
   ) {}
 
   async modeEnabled(mode: LiveMode, regionId: number): Promise<boolean> {
@@ -48,7 +50,7 @@ export class LiveQueueService {
     const t: Ticket = {
       userId, mode, regionId, gender: me.gender, showGenders: prefs.showGenders, age: ageFromBirthDate(me.birthDate.toISOString().slice(0, 10)),
       ageMin: prefs.ageMin, ageMax: prefs.ageMax, intent: me.intent, intents: prefs.intents, cityId: me.cityId!, cityIds: prefs.cityIds,
-      interests: me.user.interests.map((i) => i.interestId), joinedAt: Date.now(),
+      interests: me.user.interests.map((i) => i.interestId), match: (await this.answers.scoringProfiles([userId]))(userId), joinedAt: Date.now(),
     };
     await this.redis.client
       .multi()

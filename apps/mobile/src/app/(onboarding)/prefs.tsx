@@ -60,7 +60,7 @@ function PrefsForm({ me, cat }: { me: MeDto; cat: Catalog }) {
       await qc.invalidateQueries({ queryKey: qk.me });
       await qc.invalidateQueries({ queryKey: qk.candidates });
       if (editing) router.back();
-      else router.push('/(onboarding)/consent');
+      else router.push('/(onboarding)/questions');
     },
   });
 
