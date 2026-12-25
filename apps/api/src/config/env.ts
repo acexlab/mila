@@ -68,6 +68,8 @@ export const envSchema = z
     LIVEKIT_API_KEY: z.string().default('devkey'),
     LIVEKIT_API_SECRET: z.string().default('secret'),
     RUN_WORKERS_IN_API: bool,
+    /** Folder with the built admin console (apps/admin/dist). Not served when empty. */
+    ADMIN_DIR: optionalText,
     /** Shown in the legal texts, in the app and on the public pages. Required in production. */
     OPERATOR_NAME: optionalText,
     GRIEVANCE_OFFICER_NAME: optionalText,

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sets up a fresh Ubuntu server for MILA. Safe to run again: it keeps the existing secrets and data.
 #   MILA_TEST_CODE=<6 digits> bash bootstrap.sh
-# Optional: MILA_DOMAIN (example: mila.app), MILA_REF (branch or tag), MILA_GITHUB_TOKEN (private repo).
+# Optional: MILA_DOMAIN (example: mila.app), MILA_REF (branch or tag), MILA_GITHUB_TOKEN (private repo),
+# MILA_ADMIN_PASSWORD (first password for the admin website, user name "admin").
 set -euo pipefail
 exec > >(tee -a /var/log/mila-setup.log) 2>&1
 
@@ -99,8 +100,15 @@ if [ "$(val NODE_ENV)" = staging ]; then
   docker compose run --rm tooling pnpm seed:dev   # 200 fake people; skips the ones that exist
 fi
 docker compose up -d --remove-orphans
+if [ -n "${MILA_ADMIN_PASSWORD:-}" ]; then
+  STAFF="$(docker compose run --rm tooling pnpm -s staff list 2>&1)"
+  if ! grep -q '^admin  ' <<<"$STAFF"; then
+    STAFF_PASSWORD="$MILA_ADMIN_PASSWORD" docker compose run --rm -e STAFF_PASSWORD tooling pnpm -s staff create admin admin
+  fi
+fi
 docker image prune -f >/dev/null
 
 step "Done"
 echo "Server address for the app build: https://$(val API_DOMAIN)"
+echo "Admin website: https://$(val API_DOMAIN)/admin/"
 curl -fsS --retry 20 --retry-delay 6 --retry-all-errors "http://127.0.0.1:3000/v1/health" && echo

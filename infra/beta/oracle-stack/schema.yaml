@@ -5,7 +5,7 @@ version: "20190304"
 locale: en
 variableGroups:
   - title: Your settings
-    variables: [test_code, availability_domain_number]
+    variables: [test_code, admin_password, availability_domain_number]
   - title: Optional
     variables: [ssh_public_key, domain, git_ref, github_token]
   - title: Filled in by Oracle
@@ -17,6 +17,12 @@ variables:
     title: Test sign-in code
     description: Six digits you choose. Testers type it instead of an SMS code. Use only digits.
     required: true
+    confirmation: false
+  admin_password:
+    type: password
+    title: First admin website password
+    description: At least 12 letters or digits. You replace it at the first sign-in. Leave empty to skip the admin website for now.
+    required: false
     confirmation: false
   availability_domain_number:
     type: integer
@@ -48,5 +54,6 @@ variables:
     confirmation: false
 outputs:
   server_address: { type: link, title: Server address }
+  admin_website: { type: link, title: Admin website }
   health_check: { type: link, title: Health check }
   public_ip: { type: string, title: Public IP }

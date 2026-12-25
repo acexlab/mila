@@ -22,6 +22,11 @@ WORKDIR /repo/apps/api
 RUN pnpm exec prisma generate && pnpm build
 USER node
 
+# The moderators' website, served by the API at /admin.
+FROM deps AS admin
+COPY apps/admin ./apps/admin
+RUN pnpm install --frozen-lockfile --filter "@mila/admin..." && pnpm --filter @mila/admin build
+
 FROM deps AS prod-deps
 RUN pnpm install --frozen-lockfile --filter "@mila/api..." && pnpm --filter @mila/api exec prisma generate \
   && cp -r node_modules/.prisma /tmp/prisma-client \
@@ -30,11 +35,12 @@ RUN pnpm install --frozen-lockfile --filter "@mila/api..." && pnpm --filter @mil
   && rm -rf node_modules/.prisma && cp -r /tmp/prisma-client node_modules/.prisma
 
 FROM base AS runtime
-ENV NODE_ENV=production
+ENV NODE_ENV=production ADMIN_DIR=/repo/apps/admin/dist
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages/shared ./packages/shared
 COPY --from=prod-deps /repo/apps/api ./apps/api
 COPY --from=tooling /repo/apps/api/dist ./apps/api/dist
+COPY --from=admin /repo/apps/admin/dist ./apps/admin/dist
 WORKDIR /repo/apps/api
 USER node
 EXPOSE 3000

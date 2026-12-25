@@ -39,6 +39,7 @@ jobs:
       - run: pnpm --filter @mila/api prisma:generate
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm --filter @mila/admin build
       - run: pnpm db:migrate
       - run: pnpm test
 
