@@ -2,6 +2,9 @@
 import { micStatus, requestMic } from '../features/live/audio/mic.web';
 import { deleteItemAsync, getItemAsync, setItemAsync } from '../api/secure-store.web';
 
+// The demo build never opens the microphone, and the APK workflow runs these tests with demo mode on.
+jest.mock('../api/config', () => ({ MOCK: false }));
+
 const set = (target: object, key: string, value: unknown) => Object.defineProperty(target, key, { value, configurable: true, writable: true });
 const stop = jest.fn();
 
