@@ -2,6 +2,7 @@ import '../src/config/load-env-file';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
+import { PhoneCryptoService } from '../src/infra/phone-crypto.service';
 import { PrismaService } from '../src/infra/prisma.service';
 import { RedisService } from '../src/infra/redis.service';
 import { AuthService } from '../src/modules/auth/auth.service';
@@ -17,7 +18,7 @@ export async function openTooling() {
   }
   WorkersService.disabled = true;
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
-  return { app, prisma: app.get(PrismaService), redis: app.get(RedisService), auth: app.get(AuthService) };
+  return { app, prisma: app.get(PrismaService), redis: app.get(RedisService), auth: app.get(AuthService), phones: app.get(PhoneCryptoService) };
 }
 
 /** Phone numbers of the people created by seed:dev. */

@@ -59,8 +59,8 @@ copy apps\mobile\.env.example apps\mobile\.env
 
 Then edit them:
 
-- `infra\.env`: pick passwords.
-- `apps\api\.env`: use the **same** passwords in `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_URL` and `S3_SECRET_KEY`. Generate the secrets with the commands written in the file (`JWT_ACCESS_SECRET`, `OTP_PEPPER`, `PHONE_HASH_KEY`, `PHONE_ENC_KEYS`).
+- `infra\.env`: pick passwords, and set `LIVEKIT_NODE_IP` to this PC's Wi-Fi address (`ipconfig`, "IPv4 Address").
+- `apps\api\.env`: use the **same** passwords in `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_URL`, `S3_SECRET_KEY` and `LIVEKIT_API_SECRET`. Generate the secrets with the commands written in the file (`JWT_ACCESS_SECRET`, `OTP_PEPPER`, `PHONE_HASH_KEY`, `PHONE_ENC_KEYS`).
 
 ### 4. Start the databases
 
@@ -115,6 +115,16 @@ adb reverse tcp:9000 tcp:9000
 
 Set `EXPO_PUBLIC_API_URL=http://localhost:3000` in `apps\mobile\.env` and `S3_PUBLIC_ENDPOINT=http://localhost:9000` in `apps\api\.env`, restart the API and run `pnpm android`. Run the two `adb reverse` commands again each time you reconnect the phone.
 
+### Fake people for Live, and a check of real audio
+
+```powershell
+pnpm --filter @mila/api bots -- --mode audio --count 6                 # answer your audio matches (they play a tone)
+pnpm --filter @mila/api bots -- --mode chat --count 6 --offset 20      # answer your random chats
+pnpm --filter @mila/api e2e:audio                                      # two fake phones make a full one-minute call
+```
+
+The API must be running and the sample data loaded. `e2e:audio` prints PASS or FAIL for each step.
+
 ### Work on screens without the API
 
 Set `EXPO_PUBLIC_MOCK=1` (and `EXPO_PUBLIC_MOCK_AUTOLOGIN=1` to skip sign-in) in `apps\mobile\.env`. The app then uses built-in sample people and fake Live sessions. `pnpm preview:web` opens the same thing in a browser for a quick look.
@@ -137,6 +147,10 @@ pnpm test         # API tests need Docker running (they use the mila_test databa
 - **`pnpm android` fails with "SDK location not found"**: `ANDROID_HOME` isn't set, or the terminal was opened before you set it.
 - **Antigravity's terminal can't find node or pnpm**: restart Antigravity after installing tools.
 
+## Put it online
+
+See `docs/guides/go-online.md`: one free Oracle Cloud server, started from a phone.
+
 ## What isn't built yet
 
-See `docs/reports/REBUILD-2026-12-09.md` and `docs/plan/TASKS.md`. The main gaps are real audio in calls (LiveKit client on the phone), Firebase phone login on the device, push notifications, the admin console and CI.
+See the unticked boxes in `docs/plan/TASKS.md`.

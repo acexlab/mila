@@ -1,13 +1,18 @@
 /**
  * Fake people for the Live queue, so one real phone has someone to be paired with.
+ * They wait until a real person joins; with --pair-up they all join once and meet each other.
  *   pnpm --filter @mila/api bots -- --mode audio --count 20
+ * --offset picks other users, so an audio group and a chat group can run side by side.
  * Uses the users from seed:dev (even numbers are women, odd are men). Refuses to run in production.
  */
+import { ageFromBirthDate } from '@mila/shared';
 import { parseArgs } from 'node:util';
+import { compatible, fromHash, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
 import { LiveBot } from './live-bot';
 import { API, openTooling, seedPhone } from './tooling';
 
 const LINES = ['Hi! How is your day going?', 'Tea or coffee?', 'I went to Fort Kochi last weekend, the light was lovely.', 'What music are you into?', 'Ha, same here.'];
+const PATIENCE_MS = 12_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function round(bot: LiveBot, mode: 'audio' | 'chat') {
@@ -35,40 +40,117 @@ async function round(bot: LiveBot, mode: 'audio' | 'chat') {
   }
 }
 
+type Tooling = Awaited<ReturnType<typeof openTooling>>;
+interface Bot {
+  n: number;
+  id: string;
+  busy: boolean;
+  failures: number;
+  /** What the matcher will know about this bot, to send only someone who fits. */
+  ticket: Ticket;
+}
+
+async function loadBots(t: Tooling, offset: number, count: number): Promise<Bot[]> {
+  const bots: Bot[] = [];
+  for (let n = offset; n < offset + count; n++) {
+    const u = await t.prisma.user.findUnique({
+      where: { phoneHash: t.phones.hash(seedPhone(n)) },
+      include: { profile: { include: { city: true } }, preferences: true, interests: true },
+    });
+    const p = u?.profile;
+    if (!u || !p?.birthDate || !p.gender || !p.intent || !p.city || !u.preferences) continue;
+    bots.push({
+      n, id: u.id, busy: false, failures: 0,
+      ticket: {
+        userId: u.id, mode: 'audio', regionId: p.city.launchRegionId, gender: p.gender, showGenders: u.preferences.showGenders,
+        age: ageFromBirthDate(p.birthDate.toISOString().slice(0, 10)), ageMin: u.preferences.ageMin, ageMax: u.preferences.ageMax,
+        intent: p.intent, intents: u.preferences.intents, cityId: p.city.id, cityIds: u.preferences.cityIds,
+        interests: u.interests.map((i) => i.interestId), joinedAt: 0,
+      },
+    });
+  }
+  return bots;
+}
+
+/** Runs one session for a bot. Bots are exempt from the daily limit, so testers never run out of partners. */
+async function serve(t: Tooling, bot: Bot, mode: 'audio' | 'chat') {
+  bot.busy = true;
+  try {
+    await t.prisma.dailyUsage.deleteMany({ where: { userId: bot.id } });
+    await t.redis.client.del(`rl:live-join:${bot.id}`);
+    const { accessToken } = await t.auth.sessionForSeedUser(seedPhone(bot.n)); // fresh: tokens last 15 minutes
+    await round(new LiveBot(API, accessToken, `bot ${bot.n}`, 300 + (bot.n % 12) * 40), mode);
+    bot.failures = 0;
+  } catch (e) {
+    console.warn(`bot ${bot.n}: ${(e as Error).message}`);
+    await sleep(Math.min(60_000, 5000 * ++bot.failures));
+  } finally {
+    bot.busy = false;
+  }
+}
+
+/** Real people waiting in the queue, longest wait first. */
+async function waitingPeople(t: Tooling, mode: 'audio' | 'chat', botIds: Set<string>): Promise<Ticket[]> {
+  const out: Ticket[] = [];
+  for (const key of await t.redis.client.keys(queueKey(mode, 0).replace(/0$/, '*'))) {
+    for (const id of await t.redis.client.zrange(key, 0, 49)) {
+      const ticket = botIds.has(id) ? null : fromHash(id, await t.redis.client.hgetall(ticketKey(id)));
+      if (ticket) out.push(ticket);
+    }
+  }
+  return out;
+}
+
 async function main() {
   const { values } = parseArgs({
     args: process.argv.slice(2).filter((a) => a !== '--'),
-    options: { mode: { type: 'string', default: 'audio' }, count: { type: 'string', default: '10' }, once: { type: 'boolean', default: false } },
+    options: {
+      mode: { type: 'string', default: 'audio' }, count: { type: 'string', default: '10' }, offset: { type: 'string', default: '0' },
+      'pair-up': { type: 'boolean', default: false },
+    },
   });
   const mode = values.mode === 'chat' ? 'chat' : 'audio';
   const count = Math.min(200, Math.max(1, Number(values.count) || 10));
   const t = await openTooling();
-  let stop = false;
-  process.on('SIGINT', () => (stop = true));
-  process.on('SIGTERM', () => (stop = true));
+  const bots = await loadBots(t, Math.max(0, Number(values.offset) || 0), count);
+  if (!bots.length) throw new Error('No seeded users found. Run seed:dev first.');
+  // Only the seeded range counts as bots, so another bot group is never treated as people.
+  const seeded = new Set((await t.prisma.user.findMany({ where: { phoneHash: { in: Array.from({ length: 200 }, (_, i) => t.phones.hash(seedPhone(i))) } }, select: { id: true } })).map((u) => u.id));
 
-  await Promise.all(
-    Array.from({ length: count }, async (_, i) => {
-      await sleep(i * 150);
-      let failures = 0;
-      while (!stop) {
-        try {
-          // A fresh session each round: access tokens last 15 minutes.
-          const { accessToken } = await t.auth.sessionForSeedUser(seedPhone(i));
-          await round(new LiveBot(API, accessToken, `bot ${i}`, 300 + (i % 12) * 40), mode);
-          failures = 0;
-        } catch (e) {
-          failures++;
-          console.warn(`bot ${i}: ${(e as Error).message}`);
-          // Daily limits and rate limits apply to bots too; back off instead of hammering.
-          await sleep(Math.min(300_000, 10_000 * failures));
-        }
-        if (values.once) break;
-        await sleep(2000);
+  if (values['pair-up']) {
+    await Promise.all(bots.map((b) => serve(t, b, mode)));
+    await t.app.close();
+    process.exit(0);
+  }
+
+  let stop = false;
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => (stop = true));
+  console.warn(`${bots.length} bots ready for ${mode}`);
+  const sentAt = new Map<string, number>();
+  while (!stop) {
+    try {
+      for (const person of await waitingPeople(t, mode, seeded)) {
+        // Let two real phones find each other first.
+        if (Date.now() - person.joinedAt < PATIENCE_MS) continue;
+        if (Date.now() - (sentAt.get(person.userId) ?? 0) < 8000) continue; // one is already on the way
+        const met = new Set(await t.redis.client.smembers(recentKey(person.userId)));
+        const fits = bots.filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket, Date.now()));
+        const bot = fits.find((b) => !met.has(b.id)) ?? fits[0];
+        if (!bot) continue;
+        // Few bots, many test calls: forget the 24 h "just met" rule between this bot and this tester.
+        await t.redis.client.multi().srem(recentKey(person.userId), bot.id).srem(recentKey(bot.id), person.userId).exec();
+        sentAt.set(person.userId, Date.now());
+        void serve(t, bot, mode);
       }
-    }),
-  );
+    } catch (e) {
+      console.warn(`bots: ${(e as Error).message}`);
+    }
+    await sleep(1000);
+  }
   await t.app.close();
   process.exit(0);
 }
-void main();
+void main().catch((e: Error) => {
+  console.error(e.message);
+  process.exit(1);
+});

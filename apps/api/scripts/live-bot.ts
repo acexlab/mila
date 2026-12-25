@@ -96,7 +96,8 @@ export class LiveBot {
     room.on(RoomEvent.TrackSubscribed, (track) => {
       if (track.kind === TrackKind.KIND_AUDIO) void this.listen(new AudioStream(track, RATE, 1));
     });
-    await room.connect(grant.url, grant.token, { autoSubscribe: true, dynacast: false });
+    // Bots on the server itself can't reach its public address, so they may use the private one.
+    await room.connect(process.env.BOT_LIVEKIT_URL ?? grant.url, grant.token, { autoSubscribe: true, dynacast: false });
     const source = new AudioSource(RATE, 1);
     const track = LocalAudioTrack.createAudioTrack('mic', source);
     await room.localParticipant!.publishTrack(track, new TrackPublishOptions({ source: TrackSource.SOURCE_MICROPHONE }));
