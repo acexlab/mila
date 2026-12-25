@@ -23,7 +23,9 @@
 	}
 
 	# LiveKit calls the webhook inside the container; nothing outside needs it.
-	respond /v1/livekit/webhook 404
+	handle /v1/livekit/webhook* {
+		respond 404
+	}
 
 	@api path /v1/* /socket.io/*
 	handle @api {
