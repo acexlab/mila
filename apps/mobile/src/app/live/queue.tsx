@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { backend, type Mode } from '../../api';
-import { Bottom, Button, Gradient, T } from '../../components/ui';
+import { Bottom, Button, Glow, Gradient, T } from '../../components/ui';
 import { useHeartbeat, useLiveCurrent } from '../../features/live/useLive';
 import { qk, useCatalog, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
@@ -15,7 +15,7 @@ function Ring({ i }: { i: number }) {
   useEffect(() => {
     if (!reduceMotion) t.set(withDelay(i * 900, withRepeat(withTiming(1, { duration: 2700, easing: ease.out }), -1, false)));
   }, [t, i, reduceMotion]);
-  const s = useAnimatedStyle(() => ({ opacity: 0.5 * (1 - t.value), transform: [{ scale: 0.3 + t.value }] }));
+  const s = useAnimatedStyle(() => ({ opacity: 0.8 * (1 - t.value), transform: [{ scale: 0.3 + t.value }] }));
   return <Animated.View style={[styles.ring, s]} />;
 }
 
@@ -61,7 +61,7 @@ export default function Queue() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <Glow colors={brand.liveGrad} />
       <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: 90 }}>
         <View style={{ alignItems: 'center' }}>
           <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>{mode === 'audio' ? 'Audio match' : 'Random chat'}</T>
@@ -88,6 +88,6 @@ export default function Queue() {
 
 const styles = StyleSheet.create({
   radar: { height: 300, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 280, height: 280, borderRadius: 140, borderWidth: 1.5, borderColor: brand.stampLike },
+  ring: { position: 'absolute', width: 280, height: 280, borderRadius: 140, borderWidth: 1.5, borderColor: brand.warm1 },
   me: { width: 92, height: 92, borderRadius: 46, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
 });

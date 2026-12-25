@@ -1,11 +1,11 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secure-store';
 
 const REFRESH_KEY = 'mila.refresh';
 const DEVICE_KEY = 'mila.device';
 
 /**
  * Access token lives in memory only. The refresh token lives in the OS keystore
- * (expo-secure-store). Neither is ever written to AsyncStorage or logs.
+ * (expo-secure-store). Neither is ever written to AsyncStorage or logs. Web test build: see secure-store.web.ts.
  */
 let accessToken: string | null = null;
 

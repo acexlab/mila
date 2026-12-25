@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { ApiError, backend } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Bottom, Button, Gradient, T } from '../../components/ui';
+import { Bottom, Button, Glow, T } from '../../components/ui';
 import { micStatus, requestMic } from '../../features/live/audio/mic';
 import { brand, font } from '../../theme';
 
-const HOW = Platform.OS === 'ios' ? 'Open Settings, tap MILA, then turn on Microphone.' : 'Open Settings, tap Permissions, then Microphone, and choose "Allow only while using the app".';
+const HOW = Platform.OS === 'web' ? 'In Safari, tap the page menu beside the address, then Website Settings, and set Microphone to Allow. If you opened MILA inside another app, open the link in Safari.'
+  : Platform.OS === 'ios' ? 'Open Settings, tap MILA, then turn on Microphone.' : 'Open Settings, tap Permissions, then Microphone, and choose "Allow only while using the app".';
 
 /**
  * Shown before the first audio match (and if the call screen finds the microphone turned off).
@@ -48,7 +49,7 @@ export default function MicPermission() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <Glow colors={brand.liveGrad} />
       <View style={styles.body}>
         <View style={styles.icon}><Icon name={blocked ? 'micoff' : 'mic'} size={40} color="#fff" /></View>
         <T v="title2" color="#fff" accessibilityRole="header" style={{ textAlign: 'center' }}>
@@ -61,8 +62,8 @@ export default function MicPermission() {
         </T>
         {!blocked ? (
           <View style={styles.facts}>
-            <T v="foot" color="#fff" style={{ fontFamily: font.medium }}>🔒  Calls are never recorded</T>
-            <T v="foot" color="#fff" style={{ fontFamily: font.medium }}>🙈  Photos stay blurred until you both say yes</T>
+            <View style={styles.fact}><Icon name="lock" size={18} color={brand.warm1} /><T v="sub" color="#fff" style={styles.factText}>Calls are never recorded</T></View>
+            <View style={styles.fact}><Icon name="eyeoff" size={18} color={brand.warm1} /><T v="sub" color="#fff" style={styles.factText}>Photos stay blurred until you both say yes</T></View>
           </View>
         ) : null}
         {err ? <T v="foot" color={brand.red} style={{ textAlign: 'center' }}>{err}</T> : null}
@@ -70,8 +71,8 @@ export default function MicPermission() {
       <Bottom>
         {blocked ? (
           <>
-            <Button kind="warm" title="Open Settings" onPress={() => void Linking.openSettings()} />
-            <Button kind="glass" title="I've turned it on" loading={busy} onPress={() => void recheck()} />
+            {Platform.OS === 'web' ? null : <Button kind="warm" title="Open Settings" onPress={() => void Linking.openSettings()} />}
+            <Button kind={Platform.OS === 'web' ? 'warm' : 'glass'} title="I've turned it on" loading={busy} onPress={() => void (Platform.OS === 'web' ? allow() : recheck())} />
           </>
         ) : (
           <Button kind="warm" title="Allow microphone" loading={busy} onPress={() => void allow()} />
@@ -86,5 +87,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 },
   icon: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', marginBottom: 6 },
   text: { textAlign: 'center', maxWidth: 320 },
-  facts: { gap: 8, marginTop: 6, padding: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)' },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  factText: { fontFamily: font.medium },
+  facts: { gap: 12, marginTop: 6, padding: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)' },
 });

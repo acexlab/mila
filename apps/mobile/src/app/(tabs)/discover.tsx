@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ApiError, backend, type Card } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Button, Loading, Pill, PressScale, T, Wordmark } from '../../components/ui';
+import { Button, Gradient, Loading, Pill, PressScale, T, Wordmark } from '../../components/ui';
 import { ProfileCard } from '../../features/discover/ProfileCard';
 import { ProfileSheet } from '../../features/discover/ProfileSheet';
 import { ReportSheet } from '../../features/safety/ReportSheet';
@@ -30,6 +30,12 @@ export default function Discover() {
   const [sheet, setSheet] = useState<'profile' | 'report' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const cards = useMemo(() => (feed.data?.profiles ?? []).filter((p) => !gone.has(p.userId)), [feed.data, gone]);
   const top = cards[0];
@@ -117,7 +123,7 @@ export default function Discover() {
     <View style={[styles.head, { paddingTop: insets.top + 6 }]}>
       <Wordmark size={30} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Pill><T v="foot" color={c.label}><T v="foot" color={brand.tint} style={{ fontFamily: font.bold }}>{left}</T>/{limits?.swipes.limit ?? 20} today</T></Pill>
+        <Pill style={{ alignSelf: 'center' }}><T v="foot" color={c.label}><T v="foot" color={brand.tint} style={{ fontFamily: font.bold }}>{left}</T>/{limits?.swipes.limit ?? 20} today</T></Pill>
         <Pressable onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} hitSlop={8} accessibilityLabel="Preferences" style={styles.navbtn}>
           <Icon name="sliders" size={24} color={c.label} />
         </Pressable>
@@ -162,10 +168,10 @@ export default function Discover() {
         </GestureDetector>
       </View>
       <View style={styles.actions}>
-        <Round size={52} label="Undo" onPress={() => undo.mutate()} disabled={undo.isPending}><Icon name="undo" size={22} color={brand.warm1} /></Round>
-        <Round size={68} label="Pass" onPress={() => fly('pass')}><Icon name="x" size={30} color={brand.stampPass} /></Round>
-        <Round size={68} label="Like" onPress={() => fly('like')} warm><Icon name="heart" size={30} color="#fff" /></Round>
-        <Round size={52} label="Audio match" onPress={() => router.navigate('/(tabs)/live')}><Icon name="mic" size={22} color={brand.leaf} /></Round>
+        <Round size={46} label="Undo" onPress={() => undo.mutate()} disabled={undo.isPending}><Icon name="undo" size={22} color={brand.warm1} /></Round>
+        <Round size={62} label="Pass" onPress={() => fly('pass')}><Icon name="x" size={30} color={brand.red} /></Round>
+        <Round size={72} label="Like" onPress={() => fly('like')} warm><Icon name="heart" size={30} color="#fff" /></Round>
+        <Round size={46} label="Audio match" onPress={() => router.navigate('/(tabs)/live')}><Icon name="mic" size={22} color={brand.leaf} /></Round>
       </View>
       {toast ? (
         <Pressable onPress={() => setToast(null)} style={[styles.toast, { backgroundColor: c.label }]}>
@@ -184,8 +190,9 @@ function Round({ size, label, onPress, children, warm, disabled }: { size: numbe
   const { c } = useTheme();
   return (
     <PressScale scale={0.9} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}
-      style={[styles.round, { width: size, height: size, borderRadius: size / 2, backgroundColor: warm ? brand.tint : c.elev }]}>
-      {children}
+      style={[styles.round, { width: size, height: size, borderRadius: size / 2, backgroundColor: warm ? brand.tint : c.elev }, warm && styles.roundWarm]}>
+      {warm ? <Gradient colors={brand.grad} style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]} /> : null}
+      <View>{children}</View>
     </PressScale>
   );
 }
@@ -204,7 +211,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 6 },
   navbtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   deck: { flex: 1, marginHorizontal: 12, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, paddingVertical: 14 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 },
   round: { alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  roundWarm: { shadowColor: brand.warm2, shadowOpacity: 0.6, shadowRadius: 14, shadowOffset: { width: 0, height: 10 } },
   toast: { position: 'absolute', alignSelf: 'center', bottom: 110, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
 });

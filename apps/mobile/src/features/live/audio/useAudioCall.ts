@@ -33,6 +33,7 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
   const [room, setRoom] = useState<Room | null>(null);
   const [partnerTrack, setPartnerTrack] = useState<RemoteAudioTrack | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [needsTap, setNeedsTap] = useState(false);
   const cb = useRef({ onMicDenied, onBackgrounded, muted });
   useEffect(() => {
     cb.current = { onMicDenied, onBackgrounded, muted };
@@ -62,6 +63,8 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
     };
     r.on(RoomEvent.TrackSubscribed, (t) => { if (t.kind === Track.Kind.Audio) setPartnerTrack(t as RemoteAudioTrack); });
     r.on(RoomEvent.TrackUnsubscribed, () => setPartnerTrack(pick()));
+    // Browsers may refuse to play sound until the user taps something.
+    r.on(RoomEvent.AudioPlaybackStatusChanged, () => setNeedsTap(!r.canPlaybackAudio));
 
     void (async () => {
       try {
@@ -71,7 +74,7 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
         }
         const grant = await backend.liveAudioToken(id);
         if (cancelled || !grant) return;
-        await rn.AudioSession.startAudioSession();
+        await rn?.AudioSession.startAudioSession();
         await r.connect(grant.url, grant.token, { autoSubscribe: true });
         if (cancelled) return;
         await r.localParticipant.setMicrophoneEnabled(!cb.current.muted);
@@ -87,12 +90,24 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
       cancelled = true;
       r.removeAllListeners();
       void r.disconnect();
-      void rn.AudioSession.stopAudioSession();
+      void rn?.AudioSession.stopAudioSession();
       setRoom(null);
       setPartnerTrack(null);
       setPhase(null);
+      setNeedsTap(false);
     };
   }, [lk, wanted, id]);
+
+  // In a browser the partner's sound needs an <audio> element. Phones play it natively.
+  useEffect(() => {
+    if (!partnerTrack || Platform.OS !== 'web') return;
+    const el = partnerTrack.attach();
+    el.setAttribute('playsinline', '');
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    return () => partnerTrack.detach().forEach((x) => x.remove());
+  }, [partnerTrack]);
+  const playSound = useCallback(() => void room?.startAudio().catch(() => undefined), [room]);
 
   // Mute controls the real microphone track.
   useEffect(() => {
@@ -101,7 +116,7 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
 
   // Speaker vs earpiece.
   useEffect(() => {
-    if (!lk || !room) return;
+    if (!lk?.rn || !room) return;
     const out = Platform.OS === 'ios' ? (speaker ? 'force_speaker' : 'default') : speaker ? 'speaker' : 'earpiece';
     void lk.rn.AudioSession.selectAudioOutput(out).catch(() => undefined);
   }, [lk, room, speaker]);
@@ -135,5 +150,5 @@ export function useAudioCall({ id, open, muted, speaker, onMicDenied, onBackgrou
     };
   }, [open, stopped]);
 
-  return { lk, available: !!lk, status, partnerTrack, hangUp };
+  return { lk, available: !!lk, status, partnerTrack, hangUp, needsTap, playSound };
 }

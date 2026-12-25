@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { backend } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Bottom, Button, Gradient, T } from '../../components/ui';
+import { Bottom, Button, Glow, Gradient, T } from '../../components/ui';
 import { src } from '../../lib/img';
 import { qk, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
@@ -31,16 +31,16 @@ export default function MatchScreen() {
   const partnerName = m?.partner.firstName ?? name ?? '';
   const src_ = source ?? m?.source ?? 'swipe';
   const fromLive = src_ !== 'swipe';
-  const a = useSharedValue(reduceMotion ? 0 : -40);
+  const a = useSharedValue(reduceMotion ? 0 : -160);
   useEffect(() => {
     a.set(withSpring(0, { damping: 12, stiffness: 140 }));
   }, [a]);
-  const left = useAnimatedStyle(() => ({ transform: [{ translateX: a.value }, { rotate: '-8deg' }] }));
-  const right = useAnimatedStyle(() => ({ transform: [{ translateX: -a.value }, { rotate: '8deg' }] }));
+  const left = useAnimatedStyle(() => ({ transform: [{ translateX: a.value - 62 }, { rotate: '-8deg' }] }));
+  const right = useAnimatedStyle(() => ({ transform: [{ translateX: 62 - a.value }, { rotate: '8deg' }] }));
   const initial = me.data?.profile.firstName?.[0] ?? 'M';
   return (
     <View style={{ flex: 1, backgroundColor: '#050B0A' }}>
-      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <Glow colors={brand.liveGrad} />
       <View style={{ flex: 1, justifyContent: 'center', gap: 28, padding: 20 }}>
         <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(400)} style={{ alignItems: 'center' }}>
           <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>
@@ -51,12 +51,12 @@ export default function MatchScreen() {
             You and {partnerName} both said yes. Say something better than "hi".
           </T>
         </Animated.View>
-        <View style={{ height: 220, alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View style={[styles.mph, { left: '18%' }, left]}>
+        <View style={{ height: 250, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={[styles.mph, left]}>
             <Gradient colors={brand.grad} style={StyleSheet.absoluteFill} />
-            <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 60 }}>{initial}</T>
+            <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 60, lineHeight: 72, marginRight: 34 }}>{initial}</T>
           </Animated.View>
-          <Animated.View style={[styles.mph, { right: '18%' }, right]}>
+          <Animated.View style={[styles.mph, right]}>
             {m?.partner.photoUrl ? <Image source={src(m.partner.photoUrl)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           </Animated.View>
           <Animated.View entering={reduceMotion ? undefined : ZoomIn.delay(250).springify()} style={styles.heart}>
@@ -74,7 +74,7 @@ export default function MatchScreen() {
 }
 
 const styles = StyleSheet.create({
-  mph: { position: 'absolute', width: 130, height: 170, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff', backgroundColor: '#163A33' },
-  heart: { width: 60, height: 60, borderRadius: 30, backgroundColor: brand.tint, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff' },
+  mph: { position: 'absolute', width: 150, height: 200, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#fff', backgroundColor: '#163A33' },
+  heart: { width: 64, height: 64, borderRadius: 32, backgroundColor: brand.tint, alignItems: 'center', justifyContent: 'center', shadowColor: brand.warm2, shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
   spark: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
 });
