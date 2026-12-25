@@ -212,7 +212,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Other members see your first name, age, city, intention, photos, prompts and interests. In audio match and random chat they see only a blurred photo until you match.",
               "People you match with see the messages you send them.",
               "Our moderators see reported profiles and chat lines when they review a report. Only a few administrators can see a phone number, and each time is logged.",
-              "Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). They may use the data only to provide that service.",
+              "Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). Google also keeps phone numbers used for sign-in codes to prevent spam and abuse. They may use the data only to provide that service.",
               "Police, courts or other authorities, when the law requires it."
             ]
           },

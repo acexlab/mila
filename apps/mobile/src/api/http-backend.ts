@@ -1,5 +1,6 @@
 import type { TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
+import { confirmSms, firebaseOn, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
 import { API_URL } from './config';
 import { ApiError } from './errors';
@@ -8,15 +9,37 @@ import type { Backend } from './types';
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
+let trading: Promise<TokenPair> | null = null;
+/** Trades Firebase's proof of the number for our own session. One at a time: Android may read the SMS while someone types it. */
+const signInWithProof = () =>
+  (trading ??= (async () => {
+    const pair = await api<TokenPair>('/v1/auth/firebase', {
+      method: 'POST', auth: false, body: { idToken: await smsProof(), deviceId: await tokens.deviceId(), platform },
+    });
+    await saveSession(pair);
+    await forgetSms();
+    return pair;
+  })().finally(() => (trading = null)));
+
 export const httpBackend: Backend = {
-  startOtp: (phone) => api('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false }),
+  async startOtp(phone) {
+    if (!firebaseOn) return api('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false });
+    await sendSms(phone);
+    return {};
+  },
   async verifyOtp(phone, code) {
+    if (firebaseOn) {
+      await confirmSms(phone, code);
+      return signInWithProof();
+    }
     const pair = await api<TokenPair>('/v1/auth/otp/verify', {
       method: 'POST', auth: false, body: { phone, code, deviceId: await tokens.deviceId(), platform },
     });
     await saveSession(pair);
     return pair;
   },
+  onAutoSignIn: (done) => onSmsRead(() => void signInWithProof().then(done, () => undefined)),
+  savePushToken: async (token) => void (await api('/v1/me/push-tokens', { method: 'POST', body: { token, platform } })),
   async restore() {
     if (!(await tokens.getRefresh())) return false;
     try {

@@ -281,6 +281,8 @@ model Consent {
 model PushToken {
   id        String   @id @db.Uuid
   userId    String   @map("user_id") @db.Uuid
+  /// The sign-in that registered it. No live session in this family, no pushes.
+  familyId  String   @map("family_id") @db.Uuid
   platform  Platform
   token     String   @unique
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

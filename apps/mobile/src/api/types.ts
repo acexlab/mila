@@ -50,6 +50,10 @@ export interface LegalInfo {
 export interface Backend {
   startOtp(phone: string): Promise<{ devCode?: string }>;
   verifyOtp(phone: string, code: string): Promise<TokenPair>;
+  /** Android can read the SMS itself. Calls back once that has signed the person in. */
+  onAutoSignIn?(done: () => void): () => void;
+  /** Only builds with Firebase have push. */
+  savePushToken?(token: string): Promise<void>;
   restore(): Promise<boolean>;
   logout(): Promise<void>;
   me(): Promise<MeDto>;

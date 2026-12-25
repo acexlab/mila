@@ -70,7 +70,7 @@ Index: `(status, last_active_at desc)`.
 
 **consents** — `id, user_id, doc consent_doc, version text, accepted_at, ip`. Unique `(user_id, doc, version)`.
 
-**push_tokens** — `id, user_id, platform, token unique, updated_at`.
+**push_tokens** — `id, user_id, family_id, platform, token unique, updated_at`. Pushes go only to tokens whose sign-in (`family_id`) is still live.
 
 ### Profile and preferences
 

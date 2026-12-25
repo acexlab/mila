@@ -72,6 +72,6 @@ export class MeController {
   @Post('push-tokens')
   @HttpCode(204)
   async pushToken(@CurrentUser() u: AuthUser, @Body(zbody(pushTokenSchema)) b: z.infer<typeof pushTokenSchema>) {
-    await this.profiles.addPushToken(u.id, b.token, b.platform);
+    await this.profiles.addPushToken(u, b.token, b.platform);
   }
 }

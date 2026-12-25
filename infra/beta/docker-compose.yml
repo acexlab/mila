@@ -8,7 +8,7 @@ x-api: &api
   env_file: .env
   networks: [mila]
   extra_hosts: ["host.docker.internal:host-gateway"]
-  volumes: [storage:/data/storage]
+  volumes: ["storage:/data/storage", "./secrets:/secrets:ro"]
   security_opt: ["no-new-privileges:true"]
   logging: &logs
     driver: json-file

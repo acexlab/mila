@@ -10,6 +10,7 @@ import { Sheet } from '../../components/Sheet';
 import { Button, Cell, Chip, Gradient, Group, IconTile, Input, Loading, Section, Switch, T } from '../../components/ui';
 import { ComplaintAnswers } from '../../features/legal/ComplaintAnswers';
 import { LegalLinks } from '../../features/legal/LegalLinks';
+import { PushCell } from '../../features/push/PushCell';
 import { NoticeCard } from '../../features/safety/NoticeCard';
 import { intentLabel } from '../../lib/format';
 import { qk, useMe } from '../../state/queries';
@@ -94,6 +95,7 @@ export default function You() {
             <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
             <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
             <Cell left={<IconTile name="shield" bg={brand.tint} />} label="Download my data" onPress={() => setSheet('data')} />
+            <PushCell />
           </Group>
         </Section>
         {pause.error ? <T v="foot" color={brand.red}>{ApiError.message(pause.error)}</T> : null}

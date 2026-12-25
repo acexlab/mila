@@ -5,6 +5,7 @@ export const qk = {
   me: ['me'] as const,
   catalog: ['catalog'] as const,
   legal: ['legal'] as const,
+  push: ['push'] as const,
   grievances: ['grievances'] as const,
   candidates: ['candidates'] as const,
   matches: ['matches'] as const,

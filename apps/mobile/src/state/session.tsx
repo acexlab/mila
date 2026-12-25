@@ -25,9 +25,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let alive = true;
     backend.restore().then((ok) => alive && setStatus(ok ? 'signedIn' : 'signedOut'), () => alive && setStatus('signedOut'));
     const off = onSessionEnded(ended);
+    const offAuto = backend.onAutoSignIn?.(() => alive && setStatus('signedIn'));
     return () => {
       alive = false;
       off();
+      offAuto?.();
     };
   }, [ended]);
 

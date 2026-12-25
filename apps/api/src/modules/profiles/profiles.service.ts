@@ -199,7 +199,8 @@ export class ProfilesService {
     return { paused };
   }
 
-  async addPushToken(userId: string, token: string, platform: 'ios' | 'android' | 'web') {
-    await this.prisma.pushToken.upsert({ where: { token }, create: { id: newId(), userId, token, platform }, update: { userId, platform } });
+  async addPushToken(u: { id: string; sessionFamilyId: string }, token: string, platform: 'ios' | 'android' | 'web') {
+    const owner = { userId: u.id, familyId: u.sessionFamilyId, platform };
+    await this.prisma.pushToken.upsert({ where: { token }, create: { id: newId(), token, ...owner }, update: owner });
   }
 }
