@@ -1,0 +1,15 @@
+/* Makes a browser tab behave like a phone app: no page scroll, zoom flash, text selection or tap highlight. */
+html, body { height: 100%; margin: 0; background: #f5f6f7; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { html, body { background: #000; } }
+body {
+  position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+/* --app-height follows the visible area, so the message box stays above the keyboard (viewport.js). */
+#root { display: flex; position: relative; width: 100%; max-width: 500px; height: var(--app-height, 100dvh); margin: 0 auto; overflow: hidden; }
+input, textarea { -webkit-user-select: text; user-select: text; outline: none; }
+img { -webkit-user-drag: none; }
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+:is(button, a, [role="button"], [role="tab"], [tabindex="0"]):focus-visible { outline: 3px solid rgba(233, 87, 63, 0.55); outline-offset: 2px; }

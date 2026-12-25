@@ -1,3 +1,5 @@
+import { affinity, type MatchProfile } from '@mila/shared';
+
 export interface Ticket {
   userId: string;
   mode: 'audio' | 'chat';
@@ -12,6 +14,8 @@ export interface Ticket {
   cityId: number;
   cityIds: number[];
   interests: number[];
+  /** Sign-up answers, private ones included: for pairScore only, never for a response. */
+  match: MatchProfile;
   joinedAt: number;
 }
 
@@ -27,7 +31,7 @@ export function toHash(t: Ticket): Record<string, string> {
   return {
     mode: t.mode, regionId: String(t.regionId), gender: t.gender, showGenders: t.showGenders.join(','), age: String(t.age),
     ageMin: String(t.ageMin), ageMax: String(t.ageMax), intent: t.intent, intents: t.intents.join(','), cityId: String(t.cityId),
-    cityIds: t.cityIds.join(','), interests: t.interests.join(','), joinedAt: String(t.joinedAt),
+    cityIds: t.cityIds.join(','), interests: t.interests.join(','), match: JSON.stringify(t.match), joinedAt: String(t.joinedAt),
   };
 }
 const list = (s?: string) => (s ? s.split(',').filter(Boolean) : []);
@@ -36,7 +40,8 @@ export function fromHash(userId: string, h: Record<string, string>): Ticket | nu
   return {
     userId, mode: h.mode as Ticket['mode'], regionId: Number(h.regionId), gender: h.gender!, showGenders: list(h.showGenders),
     age: Number(h.age), ageMin: Number(h.ageMin), ageMax: Number(h.ageMax), intent: h.intent!, intents: list(h.intents),
-    cityId: Number(h.cityId), cityIds: list(h.cityIds).map(Number), interests: list(h.interests).map(Number), joinedAt: Number(h.joinedAt),
+    cityId: Number(h.cityId), cityIds: list(h.cityIds).map(Number), interests: list(h.interests).map(Number),
+    match: h.match ? (JSON.parse(h.match) as MatchProfile) : { answers: {}, priorities: [] }, joinedAt: Number(h.joinedAt),
   };
 }
 
@@ -55,9 +60,10 @@ export function compatible(a: Ticket, b: Ticket, now: number): boolean {
   return a.regionId === b.regionId;
 }
 
+/** The answers weigh most (0 to 100); waiting still adds a point a second, so nobody is left behind. */
 export function pairScore(a: Ticket, b: Ticket, now: number): number {
   const shared = a.interests.filter((i) => b.interests.includes(i)).length;
-  return shared * 10 + (a.intent === b.intent ? 20 : 0) + Math.floor((now - b.joinedAt) / 1000);
+  return shared * 10 + (a.intent === b.intent ? 20 : 0) + 100 * affinity(a.match, b.match) + Math.floor((now - b.joinedAt) / 1000);
 }
 
 /** Atomically removes both users from the queue only if both are still waiting. */

@@ -1,5 +1,5 @@
 import type {
-  LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
+  LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
 } from '@mila/shared';
 
 export type { LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
@@ -15,12 +15,9 @@ export interface Catalog {
   prompts: { id: number; text: string }[];
   interests: { id: number; slug: string; label: string }[];
 }
-export interface LiveSession extends Omit<LiveSessionDto, 'partner'> {
+export interface LiveSession extends Omit<LiveSessionDto, 'partner' | 'revealedPhotoUrl'> {
   partner: Omit<LiveSessionDto['partner'], 'blurredPhotoUrl'> & { blurredPhotoUrl: Img | null };
-  revealedPhotoUrl?: Img;
-  endReason: 'completed' | 'ended' | null;
-  decisionDeadline: string | null;
-  iLiked: boolean;
+  revealedPhotoUrl?: Img | null;
 }
 export type LiveCurrent =
   | { state: 'idle' }
@@ -36,6 +33,12 @@ export interface ChatLine {
 }
 export interface Match extends Omit<MatchSummaryDto, 'partner'> {
   partner: Omit<MatchSummaryDto['partner'], 'photoUrl'> & { photoUrl: Img | null };
+}
+
+export interface DataExport {
+  status: 'none' | 'pending' | 'ready' | 'failed';
+  downloadUrl: string | null;
+  expiresAt: string | null;
 }
 
 export interface Backend {
@@ -65,12 +68,17 @@ export interface Backend {
   setPaused(paused: boolean): Promise<void>;
   deleteAccount(): Promise<void>;
   grievance(p: { category: 'privacy' | 'safety' | 'account' | 'other'; message: string }): Promise<void>;
+  /** Everything MILA holds about the user. Ready after a few seconds, then downloadable for 24 h. */
+  requestExport(): Promise<DataExport>;
+  exportStatus(): Promise<DataExport>;
   liveJoin(mode: Mode): Promise<void>;
   liveLeaveQueue(mode: Mode): Promise<void>;
   liveHeartbeat(): Promise<void>;
   liveCurrent(): Promise<LiveCurrent>;
   liveSession(id: string): Promise<LiveSession>;
   liveLeave(id: string): Promise<void>;
+  /** Short-lived LiveKit grant for an audio session (audio-only, never recorded). null = no audio server (mock mode). */
+  liveAudioToken(id: string): Promise<{ url: string; token: string; room: string } | null>;
   liveSkip(id: string): Promise<void>;
   liveLike(id: string): Promise<{ matched: boolean; matchId: string | null }>;
   liveDecide(id: string, decision: 'continue' | 'pass'): Promise<{ matched: boolean | null; matchId?: string | null }>;
@@ -78,4 +86,10 @@ export interface Backend {
   liveSend(id: string, clientMsgId: string, body: string): Promise<ChatLine>;
   /** Partner who is the other side of a match, for the match screen. */
   findUserByMatch?(matchId: string): Promise<Match | undefined>;
+  /** The person's own sign-up answers. */
+  matchAnswers(): Promise<MatchAnswersDto>;
+  saveMatchAnswers(b: MatchAnswersPutInput): Promise<void>;
+  /** Saving records the consent the person just gave; deleting withdraws it. */
+  savePrivateAnswers(answers: MatchAnswersPutInput['answers']): Promise<void>;
+  deletePrivateAnswers(): Promise<void>;
 }

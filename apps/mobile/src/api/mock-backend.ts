@@ -1,6 +1,6 @@
 /* Offline sample data (EXPO_PUBLIC_MOCK=1) so screens can be built without the API.
    Mirrors the prototype's people and flows. The server stays the authority in real mode. */
-import type { MeDto, MessageDto } from '@mila/shared';
+import { affinity, ageFromBirthDate, commonGround, icebreakers, MIN_MATCH_ANSWERS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
 import type { Backend, Card, ChatLine, LiveCurrent, LiveSession, Match, Mode } from './types';
 import { ApiError } from './errors';
 
@@ -19,37 +19,87 @@ const INTERESTS = ['Music', 'Trekking', 'Cinema', 'Cooking', 'Football', 'Street
 const byLabel = (l: string) => INTERESTS.find((x) => x.label === l)!;
 const MY_INTERESTS = ['Trekking', 'Cinema', 'Music', 'Street food', 'Photography'].map(byLabel);
 
-type P = { id: keyof typeof MOCK_PHOTOS; name: string; age: number; city: string; intent: Card['intent']; tags: string[]; prompts: [string, string][] };
+type P = { id: keyof typeof MOCK_PHOTOS; name: string; age: number; city: string; intent: Card['intent']; tags: string[]; prompts: [string, string][]; answers: Record<string, string> };
 const PEOPLE: P[] = [
-  { id: 'anjali', name: 'Anjali', age: 26, city: 'Kochi', intent: 'long_term', tags: ['Carnatic music', 'Trekking', 'Cinema'], prompts: [['A perfect Sunday', 'Filter coffee, Fort Kochi walks, and a book I keep pretending to finish.'], ['I get way too excited about', 'Old film songs nobody else remembers.']] },
-  { id: 'rahul', name: 'Rahul', age: 29, city: 'Thrissur', intent: 'long_term', tags: ['Football', 'Cooking', 'Music'], prompts: [['My most unpopular opinion', 'Puttu is better at dinner than at breakfast.'], ['We will get along if', 'You have a strong opinion on the best biryani in town.']] },
-  { id: 'divya', name: 'Divya', age: 25, city: 'Kochi', intent: 'figuring_it_out', tags: ['Dance', 'Street food', 'Travel'], prompts: [['Typical Sunday', 'Thattukada hopping with friends till midnight.'], ['Green flag', "You text back, even if it's just a meme."]] },
-  { id: 'arjun', name: 'Arjun', age: 27, city: 'Kochi', intent: 'long_term', tags: ['Photography', 'Trekking', 'Board games'], prompts: [['Two truths and a lie', 'I ran a marathon, I can cook appam, I have never seen snow.'], ['Best travel story', 'Got lost in Munnar and found the best chai of my life.']] },
-  { id: 'kiran', name: 'Kiran', age: 28, city: 'Thiruvananthapuram', intent: 'long_term', tags: ['Cinema', 'Cricket', 'Street food'], prompts: [['I geek out on', 'Every Lijo Jose Pellissery film, frame by frame.'], ['Dating me is like', 'A Kochi Metro ride. Smooth, on time, slightly air-conditioned.']] },
-  { id: 'meera', name: 'Meera', age: 24, city: 'Kozhikode', intent: 'figuring_it_out', tags: ['Poetry', 'Music', 'Street food'], prompts: [['The way to win me over', 'Send me a song and tell me why it reminds you of me.'], ['Currently learning', 'Kalaripayattu, badly.']] },
+  { id: 'anjali', name: 'Anjali', age: 26, city: 'Kochi', intent: 'long_term', tags: ['Carnatic music', 'Trekking', 'Cinema'], prompts: [['A perfect Sunday', 'Filter coffee, Fort Kochi walks, and a book I keep pretending to finish.'], ['I get way too excited about', 'Old film songs nobody else remembers.']],
+    answers: { sunday: 'drive', recharge: 'one', texting: 'daily', care: 'remember time', after_fight: 'talk', family: 'serious', beginning: 'friends', laugh: 'dry', language: 'manglish', late_talk: 'childhood', payday: 'trip', future: 'kerala', first_plan: 'chai', cinema: 'classics', music: 'old', outdoors: 'summit' } },
+  { id: 'rahul', name: 'Rahul', age: 29, city: 'Thrissur', intent: 'long_term', tags: ['Football', 'Cooking', 'Music'], prompts: [['My most unpopular opinion', 'Puttu is better at dinner than at breakfast.'], ['We will get along if', 'You have a strong opinion on the best biryani in town.']],
+    answers: { sunday: 'family', recharge: 'crowd', texting: 'call', care: 'food', after_fight: 'joke', family: 'early', beginning: 'dates', laugh: 'dialogues', language: 'malayalam', late_talk: 'plans', payday: 'treat', future: 'kerala', first_plan: 'eat', music: 'old', food: 'thattukada', sport: 'flex' } },
+  { id: 'divya', name: 'Divya', age: 25, city: 'Kochi', intent: 'figuring_it_out', tags: ['Dance', 'Street food', 'Travel'], prompts: [['Typical Sunday', 'Thattukada hopping with friends till midnight.'], ['Green flag', "You text back, even if it's just a meme."]],
+    answers: { sunday: 'friends', recharge: 'crowd', texting: 'all_day', care: 'words food', after_fight: 'joke', family: 'decided', beginning: 'instant', laugh: 'silly', language: 'manglish', late_talk: 'nothing', payday: 'want', future: 'india', first_plan: 'eat', music: 'loud', food: 'thattukada', outdoors: 'go' } },
+  { id: 'arjun', name: 'Arjun', age: 27, city: 'Kochi', intent: 'long_term', tags: ['Photography', 'Trekking', 'Board games'], prompts: [['Two truths and a lie', 'I ran a marathon, I can cook appam, I have never seen snow.'], ['Best travel story', 'Got lost in Munnar and found the best chai of my life.']],
+    answers: { sunday: 'drive', recharge: 'few', texting: 'when_needed', care: 'help', after_fight: 'space', family: 'serious', beginning: 'friends', laugh: 'dry', language: 'english', late_talk: 'ideas', payday: 'trip', future: 'abroad', first_plan: 'do', outdoors: 'go', mind: 'game' } },
+  { id: 'kiran', name: 'Kiran', age: 28, city: 'Thiruvananthapuram', intent: 'long_term', tags: ['Cinema', 'Cricket', 'Street food'], prompts: [['I geek out on', 'Every Lijo Jose Pellissery film, frame by frame.'], ['Dating me is like', 'A Kochi Metro ride. Smooth, on time, slightly air-conditioned.']],
+    answers: { sunday: 'home', recharge: 'one', texting: 'when_needed', care: 'time', after_fight: 'talk', family: 'serious', beginning: 'dates', laugh: 'dialogues', language: 'malayalam', late_talk: 'ideas', payday: 'save', future: 'kerala', first_plan: 'chai', cinema: 'new_wave', food: 'dosa', sport: 'analyst' } },
+  { id: 'meera', name: 'Meera', age: 24, city: 'Kozhikode', intent: 'figuring_it_out', tags: ['Poetry', 'Music', 'Street food'], prompts: [['The way to win me over', 'Send me a song and tell me why it reminds you of me.'], ['Currently learning', 'Kalaripayattu, badly.']],
+    answers: { sunday: 'project', recharge: 'alone', texting: 'daily', care: 'words remember', after_fight: 'space', family: 'decided', beginning: 'friends', laugh: 'stories', language: 'english', late_talk: 'plans', payday: 'save', future: 'abroad', first_plan: 'do', music: 'indie', food: 'sweet', mind: 'book' } },
 ];
-const uid = (p: string) => `00000000-0000-7000-8000-${p.padEnd(12, '0').slice(0, 12).replace(/[^0-9a-f]/g, 'a')}`;
+const now = () => new Date().toISOString();
+const CITIES = ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur'];
+const PROMPTS = ['A perfect Sunday', 'I get way too excited about', 'My most unpopular opinion', 'Green flag'];
+/** A UUID made from the name's letters, so no two people share one. */
+const uid = (p: string) => `00000000-0000-7000-8000-${[...p].map((ch) => ch.charCodeAt(0).toString(16)).join('').padEnd(12, '0').slice(0, 12)}`;
+const person = (id: string) => PEOPLE.find((p) => uid(p.id) === id || p.id === id)!;
+const profileOf = (p: P): MatchProfile => ({ answers: Object.fromEntries(Object.entries(p.answers).map(([k, v]) => [k, v.split(' ')])), priorities: [] });
+const isWoman = (p: P) => ['anjali', 'divya', 'meera'].includes(p.id);
+/** Welcome sets this: Create Account walks through the whole sign-up, Sign In opens a finished account. */
+export const demo = { signUp: false };
+const DEMO_ANSWERS: Answers = { sunday: ['drive'], recharge: ['few'], care: ['food', 'remember'], laugh: ['dialogues'], language: ['manglish'], future: ['kerala'], late_talk: ['nothing'], outdoors: ['go'], cinema: ['classics'] };
+const nikhil = () => ({
+  profile: { firstName: 'Nikhil', age: 27, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: now() } as MeDto['profile'],
+  prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }] as MeDto['prompts'],
+  interests: MY_INTERESTS,
+  preferences: { showGenders: ['man', 'woman', 'non_binary'], ageMin: 22, ageMax: 30, intents: ['long_term'], cityIds: [1] } as Omit<NonNullable<MeDto['preferences']>, 'paused'> | null,
+  ageCheck: 'passed' as MeDto['ageCheck'], consents: true, answers: DEMO_ANSWERS, priorities: ['laugh'], privateAnswers: null as Answers | null,
+});
+const nobody = (): typeof mine => ({
+  profile: { firstName: null, age: null, gender: null, intent: null, cityId: null, city: null, bio: null, completedAt: null },
+  prompts: [], interests: [], preferences: null, ageCheck: 'none', consents: false, answers: {}, priorities: [], privateAnswers: null,
+});
+let mine = nikhil();
+const myMatch = (): MatchProfile => ({ answers: mine.answers, priorities: mine.priorities });
+const shared = (p: P) => ({ commonGround: commonGround(myMatch(), profileOf(p)), icebreakers: icebreakers(myMatch(), profileOf(p)) });
+const sharedTags = (p: P) => p.tags.filter((t) => mine.interests.some((m) => m.label === t));
+/** Best fit first, like the server. */
+const ranked = (ids: string[]) =>
+  ids.map(person)
+    .filter((p) => mine.preferences?.showGenders.includes(isWoman(p) ? 'woman' : 'man'))
+    .sort((a, b) => affinity(myMatch(), profileOf(b)) - affinity(myMatch(), profileOf(a)));
+const missing = () => {
+  const m: string[] = [];
+  if (mine.ageCheck !== 'passed') m.push('age_check');
+  if (!mine.profile.firstName || !mine.prompts.length || !mine.interests.length) m.push('interests');
+  if (!mine.preferences || !mine.profile.cityId) m.push('preferences');
+  if (!mine.profile.completedAt && Object.keys(mine.answers).length < MIN_MATCH_ANSWERS) m.push('questions');
+  if (!mine.consents) m.push('consents');
+  return m;
+};
 const toCard = (p: P): Card => ({
   userId: uid(p.id), firstName: p.name, age: p.age, city: p.city, intent: p.intent, verified: true,
   photos: [{ id: `${p.id}-1`, url: MOCK_PHOTOS[p.id] }],
   prompts: p.prompts.map(([question, answer], i) => ({ promptId: i + 1, question, answer })),
   interests: p.tags.map(byLabel),
-  sharedInterestIds: p.tags.filter((t) => MY_INTERESTS.some((m) => m.label === t)).map((t) => byLabel(t).id),
+  sharedInterestIds: sharedTags(p).map((t) => byLabel(t).id),
+  commonGround: shared(p).commonGround,
 });
-const person = (id: string) => PEOPLE.find((p) => uid(p.id) === id || p.id === id)!;
+/** A copy, like a fresh API response. Returning the live object would hide changes from React Query. */
+const snapshot = (s: LiveSession & { lines: ChatLine[] }): LiveSession => {
+  const { lines: _lines, ...rest } = s;
+  return { ...rest, partner: { ...s.partner } };
+};
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const now = () => new Date().toISOString();
 let seq = 0;
 const id = () => `mock-${Date.now()}-${seq++}`;
 
 const state = {
-  swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null,
+  swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null, firstPick: null as string | null,
+  photos: [] as MeDto['photos'],
   matches: [] as (Match & { msgs: MessageDto[] })[],
   queue: null as null | { mode: Mode; joinedAt: number; with: string },
   session: null as null | (LiveSession & { lines: ChatLine[] }),
 };
 state.matches.push({
-  matchId: 'm-arjun', source: 'audio', createdAt: now(), unread: 1,
+  matchId: 'm-arjun', source: 'audio', createdAt: now(), unread: 1, commonGround: [], icebreakers: [],
   partner: { userId: uid('arjun'), firstName: 'Arjun', age: 27, photoUrl: MOCK_PHOTOS.arjun },
   lastMessage: { body: 'Haha, the appam part was true.', fromMe: false, at: now() },
   msgs: [
@@ -68,10 +118,16 @@ function addMatch(pid: string, source: 'swipe' | 'audio' | 'chat') {
   const p = person(pid);
   const matchId = `m-${p.id}`;
   if (!state.matches.find((m) => m.matchId === matchId)) {
-    state.matches.unshift({ matchId, source, createdAt: now(), unread: 0, partner: { userId: uid(p.id), firstName: p.name, age: p.age, photoUrl: MOCK_PHOTOS[p.id] }, lastMessage: null, msgs: [] });
+    state.matches.unshift({ matchId, source, createdAt: now(), unread: 0, partner: { userId: uid(p.id), firstName: p.name, age: p.age, photoUrl: MOCK_PHOTOS[p.id] }, lastMessage: null, msgs: [], ...shared(p) });
   }
   return matchId;
 }
+
+/** Someone who fits and isn't a match yet: the best for a call, the next best for a chat. */
+const livePartner = (mode: Mode) => {
+  const people = ranked(PEOPLE.map((p) => p.id).filter((p) => !state.matches.some((m) => m.matchId === `m-${p}`)));
+  return (people[mode === 'audio' ? 0 : 1] ?? people[0] ?? PEOPLE[0]!).id;
+};
 
 export const mockBackend: Backend = {
   async startOtp() {
@@ -80,36 +136,66 @@ export const mockBackend: Backend = {
   },
   async verifyOtp() {
     await wait(300);
-    return { accessToken: 'mock', refreshToken: 'mock', accessExpiresAt: now(), isNewUser: false };
+    if (demo.signUp) {
+      mine = nobody();
+      state.feed = PEOPLE.map((p) => p.id);
+      Object.assign(state, { swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, photos: [], matches: [], lastSwipe: null, firstPick: null });
+    }
+    return { accessToken: 'mock', refreshToken: 'mock', accessExpiresAt: now(), isNewUser: demo.signUp };
   },
   /** EXPO_PUBLIC_MOCK_AUTOLOGIN=1 skips sign-in, for UI previews. */
   restore: async () => process.env.EXPO_PUBLIC_MOCK_AUTOLOGIN === '1',
   logout: async () => undefined,
   async me(): Promise<MeDto> {
     return {
-      userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: 'passed',
-      profile: { firstName: 'Nikhil', age: 27, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: now() },
-      photos: [], prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }],
-      interests: MY_INTERESTS, preferences: { showGenders: ['woman'], ageMin: 22, ageMax: 30, intents: ['long_term'], cityIds: [1], paused: state.paused },
-      consentsCurrent: true, missing: [], limits: limits(),
+      userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: mine.ageCheck, profile: { ...mine.profile },
+      photos: state.photos, prompts: mine.prompts, interests: mine.interests, preferences: mine.preferences && { ...mine.preferences, paused: state.paused },
+      consentsCurrent: mine.consents, missing: missing(), limits: limits(),
     };
   },
   catalog: async () => ({
-    cities: ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur'].map((name, i) => ({ id: i + 1, name })),
-    prompts: ['A perfect Sunday', 'I get way too excited about', 'My most unpopular opinion', 'Green flag'].map((text, i) => ({ id: i + 1, text })),
+    cities: CITIES.map((name, i) => ({ id: i + 1, name })),
+    prompts: PROMPTS.map((text, i) => ({ id: i + 1, text })),
     interests: INTERESTS,
   }),
   legalVersions: async () => ({ terms: '2026-12-01', privacy: '2026-12-01', guidelines: '2026-12-01' }),
-  ageCheck: async () => wait(500),
-  saveProfile: async () => wait(150),
-  savePrompts: async () => wait(150),
-  saveInterests: async () => wait(150),
-  savePreferences: async () => wait(150),
-  acceptConsents: async () => wait(150),
-  uploadPhoto: async () => wait(400),
+  async ageCheck(birthDate) {
+    await wait(500);
+    const age = ageFromBirthDate(birthDate);
+    if (age < 18) throw new ApiError(403, 'NOT_ELIGIBLE', 'MILA is only for adults 18 and over', false, 'mock', 'UNDERAGE');
+    mine.profile.age = age;
+    mine.ageCheck = 'passed';
+  },
+  async saveProfile(p) {
+    await wait(150);
+    mine.profile = { ...mine.profile, ...p, city: p.cityId ? CITIES[p.cityId - 1]! : mine.profile.city };
+  },
+  async savePrompts(ps) {
+    await wait(150);
+    mine.prompts = ps.map((p) => ({ ...p, question: PROMPTS[p.promptId - 1]! }));
+  },
+  async saveInterests(ids) {
+    await wait(150);
+    mine.interests = ids.map((i) => INTERESTS.find((x) => x.id === i)!);
+  },
+  async savePreferences(p) {
+    await wait(150);
+    mine.preferences = { showGenders: ['man', 'woman', 'non_binary'], ageMin: 18, ageMax: 99, intents: [], cityIds: [], ...mine.preferences, ...p };
+  },
+  async acceptConsents() {
+    await wait(150);
+    mine.consents = true;
+    mine.profile.completedAt ??= now();
+  },
+  async uploadPhoto(uri, position) {
+    await wait(400);
+    state.photos = [...state.photos.filter((p) => p.position !== position), { id: id(), position, state: 'approved' as const, url: uri, thumbUrl: uri }];
+  },
   async candidates() {
     await wait(250);
-    return { profiles: state.feed.map((p) => toCard(person(p))), nextCursor: null, limits: limits() };
+    const people = ranked(state.feed);
+    state.firstPick ??= people[0]?.id ?? null;
+    return { profiles: people.map(toCard), nextCursor: null, limits: limits() };
   },
   async swipe(targetId, action) {
     await wait(120);
@@ -118,7 +204,7 @@ export const mockBackend: Backend = {
     const p = person(targetId);
     state.feed = state.feed.filter((x) => x !== p.id);
     state.lastSwipe = p.id;
-    const matched = action === 'like' && p.id === 'rahul';
+    const matched = action === 'like' && p.id === state.firstPick;
     return { matched, matchId: matched ? addMatch(p.id, 'swipe') : null, remaining: 20 - state.swipesUsed };
   },
   async undo() {
@@ -129,7 +215,7 @@ export const mockBackend: Backend = {
     return { undoneTargetId: uid(t) };
   },
   matches: async () => state.matches.map(({ msgs: _m, ...m }) => m),
-  messages: async (mid) => state.matches.find((m) => m.matchId === mid)?.msgs ?? [],
+  messages: async (mid) => [...(state.matches.find((m) => m.matchId === mid)?.msgs ?? [])],
   async send(mid, clientMsgId, body) {
     const m = state.matches.find((x) => x.matchId === mid)!;
     const msg: MessageDto = { id: id(), clientMsgId, fromMe: true, body, status: 'sent', createdAt: now() };
@@ -156,7 +242,7 @@ export const mockBackend: Backend = {
   grievance: async () => wait(300),
   async liveJoin(mode) {
     await wait(200);
-    state.queue = { mode, joinedAt: Date.now(), with: mode === 'audio' ? 'meera' : 'divya' };
+    state.queue = { mode, joinedAt: Date.now(), with: livePartner(mode) };
   },
   liveLeaveQueue: async () => void (state.queue = null),
   liveHeartbeat: async () => undefined,
@@ -169,7 +255,7 @@ export const mockBackend: Backend = {
       else state.chatsUsed++;
       state.session = {
         sessionId: `s-${Date.now()}`, mode: q.mode, state: 'active', endsAt: new Date(Date.now() + seconds * 1000 + 1500).toISOString(),
-        partner: { firstName: p.name, age: p.age, city: p.city, blurredPhotoUrl: MOCK_PHOTOS[p.id], sharedInterests: p.tags.filter((t) => MY_INTERESTS.some((m) => m.label === t)) },
+        partner: { firstName: p.name, age: p.age, city: p.city, blurredPhotoUrl: MOCK_PHOTOS[p.id], sharedInterests: sharedTags(p), ...shared(p) },
         myDecision: null, matchId: null, endReason: null, decisionDeadline: null, iLiked: false, lines: [],
       };
       state.queue = null;
@@ -182,7 +268,7 @@ export const mockBackend: Backend = {
         s.endReason = 'completed';
         s.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
       }
-      return { state: s.state === 'active' ? 'session' : 'ended', session: s };
+      return { state: s.state === 'active' ? 'session' : 'ended', session: snapshot(s) };
     }
     return { state: 'idle' };
   },
@@ -190,19 +276,20 @@ export const mockBackend: Backend = {
     // UI previews: /live/call/demo-audio and /live/rchat/demo-chat open a session directly.
     if (!state.session && !state.queue && sid.startsWith('demo-')) {
       const mode: Mode = sid === 'demo-audio' ? 'audio' : 'chat';
-      state.queue = { mode, joinedAt: Date.now() - 10_000, with: mode === 'audio' ? 'meera' : 'divya' };
+      state.queue = { mode, joinedAt: Date.now() - 10_000, with: livePartner(mode) };
     }
     await this.liveCurrent();
     if (!state.session) throw new ApiError(404, 'NOT_FOUND', 'Session not found', false, 'mock');
-    return state.session;
+    return snapshot(state.session);
   },
   async liveLeave() {
     if (state.session) {
       state.session.state = 'ended';
-      state.session.endReason = 'completed';
-      state.session.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
+      state.session.endReason = 'ended'; // like the server: only a finished session opens the decision
     }
   },
+  /** Demo mode has no audio server: the call screen shows a simulated waveform instead. */
+  liveAudioToken: async () => null,
   async liveSkip() {
     state.session = null;
   },
@@ -215,6 +302,27 @@ export const mockBackend: Backend = {
     s.revealedPhotoUrl = MOCK_PHOTOS[p.id];
     s.state = 'decided';
     return { matched: true, matchId: s.matchId };
+  },
+  matchAnswers: async () => ({ answers: { ...mine.answers }, priorities: [...mine.priorities], privateAnswers: mine.privateAnswers }),
+  async saveMatchAnswers(b) {
+    await wait(150);
+    mine.answers = Object.fromEntries(b.answers.map((a) => [a.questionId, a.optionIds]));
+    mine.priorities = b.priorities;
+  },
+  async savePrivateAnswers(answers) {
+    await wait(150);
+    mine.privateAnswers = Object.fromEntries(answers.map((a) => [a.questionId, a.optionIds]));
+  },
+  async deletePrivateAnswers() {
+    await wait(150);
+    mine.privateAnswers = null;
+  },
+  // Demo mode holds no data, so there is nothing to download.
+  async requestExport() {
+    throw new ApiError(404, 'NOT_FOUND', "The demo doesn't store any data about you.", false, 'mock');
+  },
+  async exportStatus() {
+    return { status: 'none', downloadUrl: null, expiresAt: null };
   },
   async liveDecide(_id, decision) {
     const s = state.session!;
@@ -230,7 +338,7 @@ export const mockBackend: Backend = {
   },
   async liveMessages(_id, after) {
     const lines = state.session?.lines ?? [];
-    return after ? lines.filter((l) => l.createdAt > after) : lines;
+    return after ? lines.filter((l) => l.createdAt > after) : [...lines];
   },
   async liveSend(_id, clientMsgId, body) {
     const s = state.session!;

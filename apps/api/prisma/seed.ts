@@ -1,3 +1,4 @@
+import '../src/config/load-env-file';
 import { PrismaClient } from '@prisma/client';
 import { seedBase } from './seed-data';
 

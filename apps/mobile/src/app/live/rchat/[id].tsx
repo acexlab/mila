@@ -41,7 +41,14 @@ export default function RandomChat() {
     onError: (e) => setErr(ApiError.message(e)),
   });
   const like = useMutation({ mutationFn: () => backend.liveLike(id), onSuccess: () => void s.refetch() });
-  const skip = useMutation({ mutationFn: () => backend.liveSkip(id), onSuccess: () => router.dismissTo('/(tabs)/live') });
+  const skip = useMutation({
+    mutationFn: async () => {
+      await backend.liveSkip(id);
+      await backend.liveJoin('chat');
+    },
+    onSuccess: () => router.replace({ pathname: '/live/queue', params: { mode: 'chat' } }),
+    onError: () => router.dismissTo('/(tabs)/live'), // no chats left today, or the chat had just ended
+  });
   const end = useMutation({ mutationFn: () => backend.liveLeave(id), onSuccess: () => void s.refetch() });
   const d = s.data;
 
@@ -56,7 +63,11 @@ export default function RandomChat() {
   }, [d, id, qc]);
 
   if (!d) return <Loading />;
-  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline && !d.matchId) return <Ended title="Chat ended" sub="They left the chat. Plenty more people to meet." />;
+  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline && !d.matchId) {
+    return end.isSuccess
+      ? <Ended title="You ended the chat" sub="Next time, tap Like before you go if you want to keep in touch." />
+      : <Ended title="Chat ended" sub="They left the chat. Plenty more people to meet." />;
+  }
   const left = d.endsAt ? Date.parse(d.endsAt) - now : 300_000;
   const p = d.partner;
   const submit = () => {
@@ -93,7 +104,7 @@ export default function RandomChat() {
         ListHeaderComponent={
           <View style={[styles.ice, { backgroundColor: c.elev }]}>
             <T v="cap" color={brand.tint} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Icebreaker</T>
-            <T v="headline">Biryani or puttu for dinner? Defend your answer.</T>
+            <T v="headline">{p.icebreakers[0] ? `${p.icebreakers[0].line}. ${p.icebreakers[0].ask}` : 'Biryani or puttu for dinner? Defend your answer.'}</T>
           </View>
         }
         renderItem={({ item }) => <Bubble line={item} />}

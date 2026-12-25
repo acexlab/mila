@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Icebreaker } from './match-questions';
 import {
   ConsentDoc, Gender, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
   SwipeAction,
@@ -101,7 +102,26 @@ export const consentsPostSchema = z.object({
 });
 export type ConsentsPostInput = z.infer<typeof consentsPostSchema>;
 
+/** Withdrawing either one starts account deletion. */
+export const consentWithdrawSchema = z.object({ doc: z.enum(['terms', 'privacy']) });
+
 export const pushTokenSchema = z.object({ token: z.string().min(10).max(4096), platform: z.enum(Platform) });
+
+// ---------- match answers ----------
+const answerList = z.array(z.object({ questionId: z.string().min(1).max(40), optionIds: z.array(z.string().min(1).max(40)).min(1).max(3) })).max(40);
+/** Replaces all public answers. Ids are checked against the question list by the API. */
+export const matchAnswersPutSchema = z.object({ answers: answerList, priorities: z.array(z.string().min(1).max(40)).max(3) }).strict();
+export type MatchAnswersPutInput = z.infer<typeof matchAnswersPutSchema>;
+/** Needs its own consent; the version is the text the person agreed to. */
+export const privateAnswersPutSchema = z.object({ consentVersion: z.string().min(1).max(20), answers: answerList }).strict();
+export type PrivateAnswersPutInput = z.infer<typeof privateAnswersPutSchema>;
+/** Owner only. */
+export interface MatchAnswersDto {
+  answers: Record<string, string[]>;
+  priorities: string[];
+  /** null until the person agrees to the private questions. */
+  privateAnswers: Record<string, string[]> | null;
+}
 
 // ---------- photos ----------
 export const photoUploadUrlSchema = z.object({
@@ -183,6 +203,8 @@ export interface PublicProfileDto {
   prompts: PromptAnswerDto[];
   interests: InterestDto[];
   sharedInterestIds: number[];
+  /** What you both answered the same at sign-up, most telling first. Never from the private questions. */
+  commonGround: string[];
 }
 /** Live modes: blurred photo only, no prompts until matched. */
 export interface LivePartnerDto {
@@ -191,6 +213,9 @@ export interface LivePartnerDto {
   city: string;
   blurredPhotoUrl: string | null;
   sharedInterests: string[];
+  commonGround: string[];
+  /** Conversation starters from what you both answered. */
+  icebreakers: Icebreaker[];
 }
 export interface LimitsDto {
   swipes: { used: number; limit: number };
@@ -236,6 +261,8 @@ export interface MatchSummaryDto {
   partner: { userId: string; firstName: string; age: number; photoUrl: string | null };
   lastMessage: { body: string; fromMe: boolean; at: string } | null;
   unread: number;
+  commonGround: string[];
+  icebreakers: Icebreaker[];
 }
 export interface MessageDto {
   id: string;
@@ -253,4 +280,9 @@ export interface LiveSessionDto {
   partner: LivePartnerDto;
   myDecision: string | null;
   matchId: string | null;
+  /** Only present once there is a match. */
+  revealedPhotoUrl?: string | null;
+  endReason: 'completed' | 'ended' | null;
+  decisionDeadline: string | null;
+  iLiked: boolean;
 }

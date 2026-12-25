@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma.service';
 import { StorageService } from '../../infra/storage.service';
+import { ExportService } from '../account/export.service';
 
 /** DATABASE.md §6 retention. Each rule is idempotent and tested with backdated rows. */
 @Injectable()
 export class RetentionService {
   private readonly log = new Logger('Retention');
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService, private readonly exports: ExportService) {}
 
   async runAll(now = new Date()) {
     const ago = (h: number) => new Date(now.getTime() - h * 3600_000);
@@ -20,8 +21,9 @@ export class RetentionService {
         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.context_id = s.id)`;
     const sessions = await this.prisma.authSession.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: ago(24 * 30) } }] } });
     const outbox = await this.prisma.outboxEvent.deleteMany({ where: { publishedAt: { lt: ago(24 * 7) } } });
+    const exports = await this.exports.deleteExpired(now);
     const purged = await this.purgeDeleted(ago(30 * 24));
-    const r = { otp: otp.count, idempotency: idem.count, passSwipes: passes.count, liveChat: chat, sessions: sessions.count, outbox: outbox.count, purgedUsers: purged };
+    const r = { otp: otp.count, idempotency: idem.count, passSwipes: passes.count, liveChat: chat, sessions: sessions.count, outbox: outbox.count, exports, purgedUsers: purged };
     this.log.log(r, 'retention run');
     return r;
   }
@@ -36,6 +38,8 @@ export class RetentionService {
         this.prisma.profilePhoto.deleteMany({ where: { userId: id } }),
         this.prisma.profilePrompt.deleteMany({ where: { userId: id } }),
         this.prisma.userInterest.deleteMany({ where: { userId: id } }),
+        this.prisma.matchAnswer.deleteMany({ where: { userId: id } }),
+        this.prisma.privateAnswerConsent.deleteMany({ where: { userId: id } }), // takes the private answers with it
         this.prisma.preference.deleteMany({ where: { userId: id } }),
         this.prisma.profile.deleteMany({ where: { userId: id } }),
         this.prisma.message.updateMany({ where: { senderId: id }, data: { body: '', status: 'removed' } }),

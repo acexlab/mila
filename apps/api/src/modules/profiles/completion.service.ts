@@ -1,17 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { LEGAL_VERSIONS, MAX_INTERESTS, MIN_APPROVED_PHOTOS, MIN_INTERESTS } from '@mila/shared';
+import { LEGAL_VERSIONS, MAX_INTERESTS, MIN_APPROVED_PHOTOS, MIN_INTERESTS, MIN_MATCH_ANSWERS } from '@mila/shared';
 import { PrismaService } from '../../infra/prisma.service';
 
 /**
  * A profile is complete when: name, DOB (from the age check), gender, intent, city, ≥1 prompt,
- * 3–6 interests, preferences, current consents and ≥2 approved photos (TASKS.md A03).
+ * 3–6 interests, preferences, current consents and ≥2 approved photos (TASKS.md A03), plus the personal
+ * questions. Those never lock out someone who finished signing up before they existed.
  */
 @Injectable()
 export class CompletionService {
   constructor(private readonly prisma: PrismaService) {}
 
   async missing(userId: string): Promise<string[]> {
-    const [p, prompts, interests, prefs, consents, photos, age] = await Promise.all([
+    const [p, prompts, interests, prefs, consents, photos, age, answers] = await Promise.all([
       this.prisma.profile.findUnique({ where: { userId } }),
       this.prisma.profilePrompt.count({ where: { userId } }),
       this.prisma.userInterest.count({ where: { userId } }),
@@ -19,6 +20,7 @@ export class CompletionService {
       this.prisma.consent.findMany({ where: { userId, withdrawnAt: null } }),
       this.prisma.profilePhoto.count({ where: { userId, state: 'approved' } }),
       this.prisma.ageVerification.findFirst({ where: { userId, status: 'passed' } }),
+      this.prisma.matchAnswer.count({ where: { userId } }),
     ]);
     const m: string[] = [];
     if (!age) m.push('age_check');
@@ -30,6 +32,7 @@ export class CompletionService {
     if (prompts < 1) m.push('prompts');
     if (interests < MIN_INTERESTS || interests > MAX_INTERESTS) m.push('interests');
     if (!prefs) m.push('preferences');
+    if (!p?.completedAt && answers < MIN_MATCH_ANSWERS) m.push('questions');
     const docs = Object.keys(LEGAL_VERSIONS) as (keyof typeof LEGAL_VERSIONS)[];
     if (!docs.every((d) => consents.some((c) => c.doc === d && c.version === LEGAL_VERSIONS[d]))) m.push('consents');
     if (photos < MIN_APPROVED_PHOTOS) m.push('photos');

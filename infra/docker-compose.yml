@@ -74,10 +74,20 @@ services:
     restart: "no"
 
   livekit:
-    # Dev mode: API key "devkey", secret "secret". Audio is never recorded: no egress service exists.
-    image: livekit/livekit-server:latest
+    # Audio is never recorded: no egress service exists.
+    image: livekit/livekit-server:v1.14.1
     restart: unless-stopped
-    command: ["--dev", "--bind", "0.0.0.0"]
+    environment:
+      LIVEKIT_KEYS: "devkey: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in infra/.env}"
+      # Address the emulator or phone uses for audio: this PC's Wi-Fi address.
+      NODE_IP: ${LIVEKIT_NODE_IP:-127.0.0.1}
+      # Without the webhook the API never learns that both people joined, and no call starts.
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc: { tcp_port: 7881, port_range_start: 50000, port_range_end: 50100, use_external_ip: false }
+        webhook: { api_key: devkey, urls: ["http://host.docker.internal:3000/v1/livekit/webhook"] }
+        logging: { level: info }
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
       - "7880:7880"
       - "7881:7881"

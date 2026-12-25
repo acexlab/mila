@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import type { Card } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Gradient, T } from '../../components/ui';
+import { CommonGround } from '../questions/CommonGround';
 import { intentLabel } from '../../lib/format';
 import { src } from '../../lib/img';
 import { brand, font, radius } from '../../theme';
@@ -21,7 +22,8 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
   const s = slides[i] ?? slides[0];
   const prompt = card.prompts[0];
   const shared = new Set(card.sharedInterestIds);
-  const common = card.interests.filter((t) => shared.has(t.id)).slice(0, 3);
+  // What you share comes first and stands out.
+  const tags = [...card.interests].sort((a, b) => Number(shared.has(b.id)) - Number(shared.has(a.id))).slice(0, card.commonGround.length ? 2 : 3);
   return (
     <View style={styles.card}>
       {s?.kind === 'photo' ? (
@@ -36,12 +38,13 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
           </View>
         </>
       )}
+      <Gradient radial colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { bottom: '82%' }]} />
+      <Gradient radial colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.78)']} style={[StyleSheet.absoluteFill, { top: '45%' }]} />
       {slides.length > 1 ? (
         <View style={styles.bars}>
           {slides.map((_, k) => <View key={k} style={[styles.bar, { backgroundColor: k === i ? '#fff' : 'rgba(255,255,255,0.38)' }]} />)}
         </View>
       ) : null}
-      <Gradient radial colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']} style={[StyleSheet.absoluteFill, { top: '45%' }]} />
       <Animated.View style={[styles.stamp, styles.stampLike, like]} pointerEvents="none"><T style={[styles.stampText, { color: brand.stampLike }]}>LIKE</T></Animated.View>
       <Animated.View style={[styles.stamp, styles.stampNope, nope]} pointerEvents="none"><T style={[styles.stampText, { color: brand.stampPass }]}>NOPE</T></Animated.View>
       {top ? (
@@ -52,18 +55,19 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
       ) : null}
       <View style={styles.info} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 32, letterSpacing: -0.6 }}>{card.firstName}</T>
-          <T color="#fff" style={{ fontFamily: font.display, fontSize: 28, opacity: 0.9 }}>{card.age}</T>
+          <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 }}>{card.firstName}</T>
+          <T color="#fff" style={{ fontFamily: font.display, fontSize: 30, lineHeight: 40, opacity: 0.9 }}>{card.age}</T>
           {card.verified ? <Icon name="verified" size={22} color={brand.blue} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon name="pin" size={14} color="rgba(255,255,255,0.85)" />
           <T v="sub" color="rgba(255,255,255,0.85)">{card.city} · {intentLabel(card.intent)}</T>
         </View>
-        {common.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-            {common.map((t) => (
-              <View key={t.id} style={styles.common}><T v="cap" color="#fff" style={{ fontFamily: font.semibold }}>{t.label}</T></View>
+        {card.commonGround.length ? <View style={{ marginTop: 6, marginRight: 52 }}><CommonGround lines={card.commonGround} color="#fff" limit={1} /></View> : null}
+        {tags.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginRight: 52 }}>
+            {tags.map((t) => (
+              <View key={t.id} style={[styles.tag, shared.has(t.id) && styles.tagShared]}><T v="foot" color={shared.has(t.id) ? '#2A1503' : '#fff'} style={{ fontFamily: font.semibold }}>{t.label}</T></View>
             ))}
           </View>
         ) : null}
@@ -84,7 +88,8 @@ const styles = StyleSheet.create({
   prompt: { flex: 1, justifyContent: 'center', padding: 28, gap: 10 },
   info: { position: 'absolute', left: 18, right: 18, bottom: 18, gap: 4 },
   infoBtn: { position: 'absolute', right: 0, bottom: 4, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  common: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  tag: { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  tagShared: { backgroundColor: 'rgba(246,169,59,0.94)' },
   stamp: { position: 'absolute', top: 44, borderWidth: 3, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 2 },
   stampLike: { left: 22, borderColor: brand.stampLike, transform: [{ rotate: '-14deg' }] },
   stampNope: { right: 22, borderColor: brand.stampPass, transform: [{ rotate: '14deg' }] },

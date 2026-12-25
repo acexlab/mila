@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ageFromBirthDate, filterText, type MatchSummaryDto, type MessageDto, type SendMessageInput } from '@mila/shared';
+import { ageFromBirthDate, commonGround, filterText, icebreakers, type MatchSummaryDto, type MessageDto, type SendMessageInput } from '@mila/shared';
 import { AppError } from '../../common/errors';
 import { newId } from '../../common/ids';
 import { OutboxService } from '../../infra/outbox.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { RateLimitService } from '../../infra/rate-limit.service';
+import { MatchAnswersService } from '../match-answers/match-answers.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 
 const FILTERED_MESSAGES = 20;
@@ -18,6 +19,7 @@ export class MatchesService {
     private readonly photos: PhotoMapper,
     private readonly outbox: OutboxService,
     private readonly rl: RateLimitService,
+    private readonly answers: MatchAnswersService,
   ) {}
 
   /** Active match the user belongs to, with no block either way. Otherwise a generic NOT_FOUND. */
@@ -40,7 +42,7 @@ export class MatchesService {
       include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
     });
     const others = rows.map((m) => (m.userLo === userId ? m.userHi : m.userLo));
-    const [profiles, blocks, unread] = await Promise.all([
+    const [profiles, blocks, unread, answersOf] = await Promise.all([
       this.prisma.profile.findMany({ where: { userId: { in: others } } }),
       this.prisma.block.findMany({ where: { OR: [{ blockerId: userId, blockedId: { in: others } }, { blockedId: userId, blockerId: { in: others } }] } }),
       this.prisma.message.groupBy({
@@ -48,6 +50,7 @@ export class MatchesService {
         where: { matchId: { in: rows.map((r) => r.id) }, senderId: { not: userId }, readAt: null },
         _count: { _all: true },
       }),
+      this.answers.publicProfiles([userId, ...others]),
     ]);
     const blockedIds = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
     const pMap = new Map(profiles.map((p) => [p.userId, p]));
@@ -65,6 +68,8 @@ export class MatchesService {
         partner: { userId: other, firstName: p.firstName, age: ageFromBirthDate(p.birthDate.toISOString().slice(0, 10)), photoUrl: await this.photos.firstThumb(other) },
         lastMessage: last ? { body: last.body, fromMe: last.senderId === userId, at: last.createdAt.toISOString() } : null,
         unread: uMap.get(m.id) ?? 0,
+        commonGround: commonGround(answersOf(userId), answersOf(other)),
+        icebreakers: icebreakers(answersOf(userId), answersOf(other)),
       });
     }
     return out.sort((a, b) => (b.lastMessage?.at ?? b.createdAt).localeCompare(a.lastMessage?.at ?? a.createdAt));

@@ -33,7 +33,7 @@ export default function Consent() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <NavBar back={updated ? undefined : ''} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
-        {updated ? null : <Progress step={5} />}
+        {updated ? null : <Progress step={6} />}
         <T v="large" accessibilityRole="header">{updated ? 'We updated our terms' : 'A few ground rules'}</T>
         {RULES.map(([t, d, i, bg]) => (
           <View key={t} style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>

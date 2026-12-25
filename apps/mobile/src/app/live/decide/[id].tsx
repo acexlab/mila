@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, backend } from '../../../api';
-import { Bottom, Button, Gradient, Loading, T } from '../../../components/ui';
+import { Bottom, Button, Glow, Loading, T } from '../../../components/ui';
 import { Ended } from '../../../features/live/Ended';
 import { useLiveSession, useNow } from '../../../features/live/useLive';
 import { clock } from '../../../lib/format';
@@ -43,7 +43,7 @@ export default function Decide() {
   const p = d.partner;
   return (
     <View style={{ flex: 1 }}>
-      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <Glow colors={brand.liveGrad} />
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, padding: 24 }}>
         <View style={styles.av}>
           {p.blurredPhotoUrl ? <Image source={src(p.blurredPhotoUrl)} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={typeof p.blurredPhotoUrl !== 'string' ? 40 : 0} /> : null}

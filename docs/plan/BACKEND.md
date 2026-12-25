@@ -74,6 +74,8 @@ POST   /v1/me/age-check/start         → provider session
 POST   /v1/me/consents
 POST   /v1/me/pause | /v1/me/unpause
 DELETE /v1/me                         starts deletion
+POST   /v1/me/export                  build a copy of my data (GET = status + 5 min link, kept 24 h)
+POST   /v1/me/consents/withdraw       {doc: terms|privacy} → starts deletion
 POST   /v1/me/push-tokens
 
 GET    /v1/discover/candidates?cursor=
@@ -187,7 +189,7 @@ api/worker ──TLS──> Supabase Postgres (transaction pooler :6543)   api �
 api ──S3 API──> Cloudflare R2 (private bucket, presigned URLs)     api ──> Firebase (Auth verify, App Check, FCM)
 ```
 
-- **Oracle VM:** Ampere A1 (4 OCPU / 24 GB), Ubuntu, ARM64, so every image must be multi-arch. Account upgraded to Pay-As-You-Go (free resources stay free, avoids idle reclamation) with a budget alert. SSH by key only, from ace's IP or via Cloudflare Access; unattended security upgrades; host firewall opens only the LiveKit ports. The API has **no open inbound port**: it is reached only through `cloudflared`.
+- **Oracle VM:** Ampere A1 (2 OCPU / 12 GB: Oracle halved the free allowance in 2026), Ubuntu, ARM64, so every image must be multi-arch. Account upgraded to Pay-As-You-Go (free resources stay free, avoids idle reclamation) with a budget alert. SSH by key only, from ace's IP or via Cloudflare Access; unattended security upgrades; host firewall opens only the LiveKit ports. The API has **no open inbound port**: it is reached only through `cloudflared`.
 - **Supabase:** plain Postgres for Prisma. `DATABASE_URL` = transaction pooler (port 6543, `?pgbouncer=true&connection_limit=5`); `DIRECT_DATABASE_URL` = session pooler (IPv4) for migrations. **Turn off the Data API (PostgREST)** in project settings and enable RLS with no policies on every table, so nothing is reachable with Supabase anon keys. Free tier: 500 MB and no downloadable backups → nightly encrypted `pg_dump` to R2 plus a monthly restore drill.
 - **Redis:** on the VM, password-protected, bound to the Docker network only, AOF on. It holds only rebuildable state.
 - **LiveKit:** `livekit.<domain>` and `turn.<domain>` are DNS-only (grey cloud) in Cloudflare, since WebRTC can't go through the proxy. Built-in TURN with TLS on 443 for strict mobile networks. No recording or egress.

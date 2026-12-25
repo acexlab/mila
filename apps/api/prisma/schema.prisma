@@ -206,6 +206,9 @@ model User {
   reportsMade     Report[]          @relation("Reporter")
   reportsReceived Report[]          @relation("Reported")
   grievances      Grievance[]
+  exports         DataExport[]
+  matchAnswers    MatchAnswer[]
+  privateConsent  PrivateAnswerConsent?
 
   @@index([status, lastActiveAt(sort: Desc)])
   @@map("users")
@@ -405,6 +408,42 @@ model UserInterest {
   @@id([userId, interestId])
   @@index([interestId])
   @@map("user_interests")
+}
+
+/// Sign-up answers used for matching. Question and option ids are defined in packages/shared/src/match-questions.ts.
+model MatchAnswer {
+  userId     String   @map("user_id") @db.Uuid
+  questionId String   @map("question_id") @db.VarChar(40)
+  optionIds  String[] @map("option_ids")
+  priority   Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, questionId])
+  @@map("match_answers")
+}
+
+/// Consent to the private questions. Deleting it deletes the answers.
+model PrivateAnswerConsent {
+  userId     String               @id @map("user_id") @db.Uuid
+  version    String
+  acceptedAt DateTime             @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers    PrivateMatchAnswer[]
+
+  @@map("private_answer_consents")
+}
+
+/// Restricted: faith, children, smoking, drinking. Read only by the matching code and the owner.
+model PrivateMatchAnswer {
+  userId     String               @map("user_id") @db.Uuid
+  questionId String               @map("question_id") @db.VarChar(40)
+  optionIds  String[]             @map("option_ids")
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  consent    PrivateAnswerConsent @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, questionId])
+  @@map("private_match_answers")
 }
 
 model Preference {
@@ -673,6 +712,23 @@ model Grievance {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("grievances")
+}
+
+/// A person's own data as JSON. The file and this row are deleted 24 h after it is ready.
+/// SQL adds: status check, one pending export per user.
+model DataExport {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  status     String    @default("pending")
+  storageKey String?   @map("storage_key")
+  attempts   Int       @default(0)
+  readyAt    DateTime? @map("ready_at") @db.Timestamptz(6)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("data_exports")
 }
 
 // ---------------------------------------------------------------- platform

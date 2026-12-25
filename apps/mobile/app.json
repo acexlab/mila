@@ -36,7 +36,10 @@
       "expo-image",
       ["expo-font", {}],
       ["expo-splash-screen", { "backgroundColor": "#0B1C19", "image": "./assets/splash-icon.png", "imageWidth": 160 }],
-      ["expo-image-picker", { "photosPermission": "Choose photos for your MILA profile.", "cameraPermission": "Take a photo for your MILA profile.", "microphonePermission": false }]
+      ["expo-image-picker", { "photosPermission": "Choose photos for your MILA profile.", "cameraPermission": "Take a photo for your MILA profile.", "microphonePermission": "Talk during one-minute audio matches. Calls are never recorded." }],
+      ["expo-audio", { "microphonePermission": "Talk during one-minute audio matches. Calls are never recorded.", "enableBackgroundPlayback": false, "enableBackgroundRecording": false }],
+      ["@livekit/react-native-expo-plugin", { "android": { "audioType": "communication" } }],
+      "@config-plugins/react-native-webrtc"
     ],
     "experiments": { "typedRoutes": true }
   }

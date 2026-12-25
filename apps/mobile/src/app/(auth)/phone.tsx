@@ -23,7 +23,7 @@ export default function Phone() {
         <T v="large" accessibilityRole="header">What's your number?</T>
         <T v="sub">We'll text you a code. It's never shown to anyone.</T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Input value="🇮🇳 +91" editable={false} style={{ flexBasis: 96, flexGrow: 0 }} accessibilityLabel="Country code" />
+          <Input value="🇮🇳 +91" editable={false} style={{ width: 104, flexGrow: 0, flexShrink: 0 }} accessibilityLabel="Country code" />
           <Input
             style={{ flex: 1 }} value={prettyPhone(d)} onChangeText={(t) => setD(digits(t))} keyboardType="number-pad" autoFocus
             textContentType="telephoneNumber" autoComplete="tel" placeholder="98470 12345" accessibilityLabel="Mobile number" maxLength={11}

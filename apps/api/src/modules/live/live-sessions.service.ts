@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, type LiveEndReason } from '@prisma/client';
-import { ageFromBirthDate, filterText, type LiveSessionDto } from '@mila/shared';
+import { ageFromBirthDate, commonGround, filterText, icebreakers, type LiveSessionDto } from '@mila/shared';
 import { randomBytes } from 'node:crypto';
 import { AppError, notFound } from '../../common/errors';
 import { newId, pair } from '../../common/ids';
@@ -10,6 +10,7 @@ import { PrismaService } from '../../infra/prisma.service';
 import { RateLimitService } from '../../infra/rate-limit.service';
 import { RedisService } from '../../infra/redis.service';
 import { UsageService } from '../../infra/usage.service';
+import { MatchAnswersService } from '../match-answers/match-answers.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 import { endLiveSession, OPEN_STATES } from './live-end';
 import { LIVEKIT, type LiveKitGateway } from './livekit.gateway';
@@ -30,6 +31,7 @@ export class LiveSessionsService {
     private readonly photos: PhotoMapper,
     private readonly rl: RateLimitService,
     private readonly queue: LiveQueueService,
+    private readonly answers: MatchAnswersService,
     @Inject(LIVEKIT) private readonly livekit: LiveKitGateway,
   ) {}
 
@@ -128,10 +130,11 @@ export class LiveSessionsService {
 
   async dto(userId: string, sessionId: string): Promise<LiveSessionDto> {
     const { s, other } = await this.mine(userId, sessionId);
-    const [p, mine, theirs] = await Promise.all([
+    const [p, mine, theirs, answersOf] = await Promise.all([
       this.prisma.profile.findUnique({ where: { userId: other }, include: { city: true } }),
       this.prisma.userInterest.findMany({ where: { userId }, select: { interestId: true } }),
       this.prisma.userInterest.findMany({ where: { userId: other }, include: { interest: true } }),
+      this.answers.publicProfiles([userId, other]),
     ]);
     const myIds = new Set(mine.map((m) => m.interestId));
     const match = s.state === 'decided' || s.state === 'ended' || s.state === 'active'
@@ -149,6 +152,8 @@ export class LiveSessionsService {
         // Live modes only ever get the server-made blur until there is a match.
         blurredPhotoUrl: await this.photos.blurredFor(other),
         sharedInterests: theirs.filter((t) => myIds.has(t.interestId)).map((t) => t.interest.label),
+        commonGround: commonGround(answersOf(userId), answersOf(other)),
+        icebreakers: icebreakers(answersOf(userId), answersOf(other)),
       },
       myDecision: s.decisions.find((d) => d.userId === userId)?.decision ?? null,
       matchId: match?.id ?? null,
@@ -156,7 +161,7 @@ export class LiveSessionsService {
       endReason: s.endReason === 'completed' ? 'completed' : s.endReason ? 'ended' : null,
       decisionDeadline: s.decisionDeadline?.toISOString() ?? null,
       iLiked: s.participants.find((x) => x.userId === userId)?.liked ?? false,
-    } as LiveSessionDto;
+    };
   }
 
   /** Polling fallback for the app: what is my live state right now? */

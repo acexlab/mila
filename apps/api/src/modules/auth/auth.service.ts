@@ -49,12 +49,13 @@ export class AuthService {
     await this.rl.enforce(`otp:phone:${phoneHash}`, 3, 600, 'Too many codes requested. Try again in a few minutes.');
     if (ip) await this.rl.enforce(`otp:ip:${ip}`, 10, 3600);
     const id = newId();
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // Staging testers share one code (env.ts refuses it in every other environment).
+    const code = this.env.TEST_LOGIN_CODE ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.prisma.otpChallenge.create({
       data: { id, phoneHash, codeHash: this.codeHash(phoneHash, id, code), expiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000), ip },
     });
     await this.otp.send(phone, code);
-    return { expiresInSeconds: OTP_TTL_SECONDS, ...(this.env.DEV_OTP_ECHO && this.env.NODE_ENV !== 'production' ? { devCode: code } : {}) };
+    return { expiresInSeconds: OTP_TTL_SECONDS, ...(this.env.DEV_OTP_ECHO && ['development', 'test'].includes(this.env.NODE_ENV) ? { devCode: code } : {}) };
   }
 
   async verifyOtp(phone: string, code: string, device: DeviceInfo): Promise<TokenPair> {
@@ -88,6 +89,13 @@ export class AuthService {
     const parsed = phoneE164.safeParse(r.phoneE164);
     if (!parsed.success) throw new AppError('VALIDATION_FAILED', 'MILA is available for Indian mobile numbers only');
     return this.loginByPhone(parsed.data, device, 'firebase');
+  }
+
+  /** Scripts only (bots, audio check): a session for a fake user made by seed:dev. */
+  async sessionForSeedUser(phone: string): Promise<TokenPair> {
+    if (this.env.NODE_ENV === 'production') throw new Error('Not available in production');
+    if (!/^\+919999[09]\d{5}$/.test(phone)) throw new Error('Not a seed phone number');
+    return this.loginByPhone(phone, { deviceId: 'seed-tooling', platform: 'android' }, 'tooling');
   }
 
   private async loginByPhone(phone: string, device: DeviceInfo, via: string): Promise<TokenPair> {

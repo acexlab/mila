@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { UNDO_WINDOW_SECONDS, type SwipeInput } from '@mila/shared';
+import { affinity, UNDO_WINDOW_SECONDS, type SwipeInput } from '@mila/shared';
 import { AppError, notFound } from '../../common/errors';
 import { newId, pair } from '../../common/ids';
 import { AppConfigService } from '../../infra/app-config.service';
@@ -8,14 +8,19 @@ import { OutboxService } from '../../infra/outbox.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { RedisService } from '../../infra/redis.service';
 import { UsageService } from '../../infra/usage.service';
+import { MatchAnswersService } from '../match-answers/match-answers.service';
 import { ProfileCards } from './profile-cards';
 
 const PAGE = 20;
 const CACHE_TTL = 3600;
+const FEED = 500;
+/** The sign-up answers are the largest single part of the score: up to 100, and 50 when we know nothing. */
+const AFFINITY_POINTS = 100;
 const AGE_SQL = (col: string) => `date_part('year', age((now() AT TIME ZONE 'Asia/Kolkata')::date, ${col}))::int`;
 
 /**
- * Hard filters (both directions) + rule-based score, computed in SQL (BACKEND.md §7).
+ * Hard filters (both directions) + rule-based score, computed in SQL (BACKEND.md §7). `rank` then adds
+ * how well the sign-up answers fit.
  * Shared by Discover; the live matcher uses the same eligibility rules from Redis tickets.
  */
 export const CANDIDATES_SQL = `
@@ -53,7 +58,7 @@ WHERE EXISTS (SELECT 1 FROM age_verifications av WHERE av.user_id = cand.id AND 
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = me.id AND b.blocked_id = cand.id) OR (b.blocker_id = cand.id AND b.blocked_id = me.id))
   AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.status = 'active' AND m.user_lo = LEAST(me.id, cand.id) AND m.user_hi = GREATEST(me.id, cand.id))
 ORDER BY score DESC, cand.id
-LIMIT 500`;
+LIMIT 1500`;
 
 @Injectable()
 export class DiscoverService {
@@ -64,10 +69,22 @@ export class DiscoverService {
     private readonly outbox: OutboxService,
     private readonly config: AppConfigService,
     private readonly cards: ProfileCards,
+    private readonly answers: MatchAnswersService,
   ) {}
 
   private async assertEnabled() {
     if (!(await this.config.get('discover_enabled'))) throw new AppError('MODE_DISABLED', 'Discover is taking a short break');
+  }
+
+  private async rank(userId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRawUnsafe<{ id: string; score: number }[]>(CANDIDATES_SQL, userId);
+    const of = await this.answers.scoringProfiles([userId, ...rows.map((r) => r.id)]);
+    const me = of(userId);
+    return rows
+      .map((r) => ({ id: r.id, score: r.score + AFFINITY_POINTS * affinity(me, of(r.id)) }))
+      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      .slice(0, FEED)
+      .map((r) => r.id);
   }
 
   async candidates(userId: string, cursor?: string) {
@@ -83,8 +100,7 @@ export class DiscoverService {
       if (!ids) offset = 0;
     }
     if (!ids) {
-      const rows = await this.prisma.$queryRawUnsafe<{ id: string }[]>(CANDIDATES_SQL, userId);
-      ids = rows.map((r) => r.id);
+      ids = await this.rank(userId);
       await this.redis.client.set(key, JSON.stringify(ids), 'EX', CACHE_TTL);
     }
     const slice = ids.slice(offset, offset + PAGE);

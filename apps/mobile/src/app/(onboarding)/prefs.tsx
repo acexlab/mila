@@ -60,13 +60,13 @@ function PrefsForm({ me, cat }: { me: MeDto; cat: Catalog }) {
       await qc.invalidateQueries({ queryKey: qk.me });
       await qc.invalidateQueries({ queryKey: qk.candidates });
       if (editing) router.back();
-      else router.push('/(onboarding)/consent');
+      else router.push('/(onboarding)/questions');
     },
   });
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <NavBar title={editing ? 'Preferences' : undefined} back={editing ? 'You' : ''} />
+      <NavBar title={editing ? 'Preferences' : undefined} back={editing ? 'Back' : ''} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
         {editing ? null : <Progress step={4} />}
         <T v="large" accessibilityRole="header">Who do you want to meet?</T>

@@ -1,4 +1,4 @@
-import { LEGAL_VERSIONS, type TokenPair } from '@mila/shared';
+import { LEGAL_VERSIONS, PRIVATE_ANSWERS_CONSENT_VERSION, type TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
 import { api, refreshOnce, saveSession } from './client';
 import { API_URL } from './config';
@@ -66,17 +66,24 @@ export const httpBackend: Backend = {
     await tokens.clear();
   },
   grievance: async (p) => void (await api('/v1/me/grievances', { method: 'POST', body: p })),
+  requestExport: () => api('/v1/me/export', { method: 'POST' }),
+  exportStatus: () => api('/v1/me/export'),
   liveJoin: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'POST' })),
   liveLeaveQueue: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'DELETE' })),
   liveHeartbeat: async () => void (await api('/v1/live/heartbeat', { method: 'POST' })),
   liveCurrent: () => api('/v1/live/current'),
   liveSession: (id) => api(`/v1/live/sessions/${id}`),
   liveLeave: async (id) => void (await api(`/v1/live/sessions/${id}/leave`, { method: 'POST' })),
+  liveAudioToken: (id) => api(`/v1/live/sessions/${id}/token`, { method: 'POST' }),
   liveSkip: async (id) => void (await api(`/v1/live/sessions/${id}/skip`, { method: 'POST' })),
   liveLike: (id) => api(`/v1/live/sessions/${id}/like`, { method: 'POST' }),
   liveDecide: (id, decision) => api(`/v1/live/sessions/${id}/decision`, { method: 'POST', body: { decision } }),
   liveMessages: (id, after) => api(`/v1/live/sessions/${id}/messages${after ? `?after=${encodeURIComponent(after)}` : ''}`),
   liveSend: (id, clientMsgId, body) => api(`/v1/live/sessions/${id}/messages`, { method: 'POST', body: { clientMsgId, body } }),
+  matchAnswers: () => api('/v1/me/match-answers'),
+  saveMatchAnswers: async (b) => void (await api('/v1/me/match-answers', { method: 'PUT', body: b })),
+  savePrivateAnswers: async (answers) => void (await api('/v1/me/private-answers', { method: 'PUT', body: { consentVersion: PRIVATE_ANSWERS_CONSENT_VERSION, answers } })),
+  deletePrivateAnswers: async () => void (await api('/v1/me/private-answers', { method: 'DELETE' })),
 };
 
 export { API_URL };
