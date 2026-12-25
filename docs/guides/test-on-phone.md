@@ -27,4 +27,4 @@ To install a newer build, repeat the steps. It updates the app in place.
 
 ## iPhone
 
-iOS cannot install a build without an Apple Developer account ($99 a year). Until then, use an Android phone.
+Use the web version in Safari: [try-on-iphone.md](try-on-iphone.md).

@@ -29,6 +29,7 @@ export function PressScale({ children, scale = 0.97, style, outerStyle, haptic, 
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return (
     <Pressable
+      accessibilityRole="button"
       {...rest}
       style={outerStyle}
       onPress={(e) => {

@@ -8,5 +8,5 @@
 docs
 apps/mobile/android
 apps/mobile/ios
-apps/mobile/assets
-infra
+infra/*
+!infra/one

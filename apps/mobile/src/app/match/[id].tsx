@@ -6,9 +6,10 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { backend } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Bottom, Button, Glow, Gradient, T } from '../../components/ui';
+import { MyPhoto } from '../../components/MyPhoto';
+import { Bottom, Button, Glow, T } from '../../components/ui';
 import { src } from '../../lib/img';
-import { qk, useMe } from '../../state/queries';
+import { qk } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
 
 const SPARKS: [number, number, string][] = [[-120, -90, brand.warm1], [110, -110, brand.warm2], [-140, 40, brand.stampLike], [130, 60, '#fff'], [-40, -140, brand.warm2], [60, -150, brand.warm1], [0, 130, brand.stampLike], [-90, 120, '#fff']];
@@ -25,7 +26,6 @@ function Spark({ x, y, color, i }: { x: number; y: number; color: string; i: num
 export default function MatchScreen() {
   const { reduceMotion } = useTheme();
   const { id, name, source } = useLocalSearchParams<{ id: string; name?: string; source?: string }>();
-  const me = useMe();
   const matches = useQuery({ queryKey: qk.matches, queryFn: () => backend.matches() });
   const m = matches.data?.find((x) => x.matchId === id);
   const partnerName = m?.partner.firstName ?? name ?? '';
@@ -37,7 +37,6 @@ export default function MatchScreen() {
   }, [a]);
   const left = useAnimatedStyle(() => ({ transform: [{ translateX: a.value - 62 }, { rotate: '-8deg' }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ translateX: 62 - a.value }, { rotate: '8deg' }] }));
-  const initial = me.data?.profile.firstName?.[0] ?? 'M';
   return (
     <View style={{ flex: 1, backgroundColor: '#050B0A' }}>
       <Glow colors={brand.liveGrad} />
@@ -53,8 +52,7 @@ export default function MatchScreen() {
         </Animated.View>
         <View style={{ height: 250, alignItems: 'center', justifyContent: 'center' }}>
           <Animated.View style={[styles.mph, left]}>
-            <Gradient colors={brand.grad} style={StyleSheet.absoluteFill} />
-            <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 60, lineHeight: 72, marginRight: 34 }}>{initial}</T>
+            <MyPhoto size={60} offset={34} />
           </Animated.View>
           <Animated.View style={[styles.mph, right]}>
             {m?.partner.photoUrl ? <Image source={src(m.partner.photoUrl)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}

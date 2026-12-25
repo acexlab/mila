@@ -208,8 +208,7 @@ export const mockBackend: Backend = {
   async liveLeave() {
     if (state.session) {
       state.session.state = 'ended';
-      state.session.endReason = 'completed';
-      state.session.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
+      state.session.endReason = 'ended'; // like the server: only a finished session opens the decision
     }
   },
   /** Demo mode has no audio server: the call screen shows a simulated waveform instead. */

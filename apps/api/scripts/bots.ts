@@ -2,14 +2,16 @@
  * Fake people for the Live queue, so one real phone has someone to be paired with.
  * They wait until a real person joins; with --pair-up they all join once and meet each other.
  *   pnpm --filter @mila/api bots -- --mode audio --count 20
+ * --mode both serves audio matches and random chats, and also likes people back and answers their messages.
  * --offset picks other users, so an audio group and a chat group can run side by side.
  * Uses the users from seed:dev (even numbers are women, odd are men). Refuses to run in production.
  */
 import { ageFromBirthDate } from '@mila/shared';
 import { parseArgs } from 'node:util';
 import { compatible, fromHash, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
+import { likeBack, replyInMatches } from './bot-social';
 import { LiveBot } from './live-bot';
-import { API, openTooling, seedPhone } from './tooling';
+import { API, openTooling, seedPhone, type Tooling } from './tooling';
 
 const LINES = ['Hi! How is your day going?', 'Tea or coffee?', 'I went to Fort Kochi last weekend, the light was lovely.', 'What music are you into?', 'Ha, same here.'];
 const PATIENCE_MS = 12_000;
@@ -26,10 +28,11 @@ async function round(bot: LiveBot, mode: 'audio' | 'chat') {
       const ready = await bot.waitForState(s.sessionId, ['connecting', 'active', 'failed', 'ended'], 10_000);
       if (ready.state === 'connecting' || ready.state === 'active') await bot.connectAudio(s.sessionId);
     } else {
-      for (const line of LINES) {
+      for (const [i, line] of LINES.entries()) {
         await sleep(4000);
         if ((await bot.session(s.sessionId)).state !== 'active') break;
         await bot.say(s.sessionId, line);
+        if (i === 1) await bot.like(s.sessionId); // so the tester's Like ends in a match
       }
     }
     const end = await bot.waitForState(s.sessionId, ['ended', 'decided', 'failed'], 330_000);
@@ -40,7 +43,6 @@ async function round(bot: LiveBot, mode: 'audio' | 'chat') {
   }
 }
 
-type Tooling = Awaited<ReturnType<typeof openTooling>>;
 interface Bot {
   n: number;
   id: string;
@@ -79,7 +81,7 @@ async function serve(t: Tooling, bot: Bot, mode: 'audio' | 'chat') {
     await t.prisma.dailyUsage.deleteMany({ where: { userId: bot.id } });
     await t.redis.client.del(`rl:live-join:${bot.id}`);
     const { accessToken } = await t.auth.sessionForSeedUser(seedPhone(bot.n)); // fresh: tokens last 15 minutes
-    await round(new LiveBot(API, accessToken, `bot ${bot.n}`, 300 + (bot.n % 12) * 40), mode);
+    await round(new LiveBot(API, accessToken, `bot ${bot.n}`, 300 + (bot.n % 12) * 40, 'echo'), mode);
     bot.failures = 0;
   } catch (e) {
     console.warn(`bot ${bot.n}: ${(e as Error).message}`);
@@ -109,7 +111,7 @@ async function main() {
       'pair-up': { type: 'boolean', default: false },
     },
   });
-  const mode = values.mode === 'chat' ? 'chat' : 'audio';
+  const modes: ('audio' | 'chat')[] = values.mode === 'both' ? ['audio', 'chat'] : [values.mode === 'chat' ? 'chat' : 'audio'];
   const count = Math.min(200, Math.max(1, Number(values.count) || 10));
   const t = await openTooling();
   const bots = await loadBots(t, Math.max(0, Number(values.offset) || 0), count);
@@ -118,18 +120,23 @@ async function main() {
   const seeded = new Set((await t.prisma.user.findMany({ where: { phoneHash: { in: Array.from({ length: 200 }, (_, i) => t.phones.hash(seedPhone(i))) } }, select: { id: true } })).map((u) => u.id));
 
   if (values['pair-up']) {
-    await Promise.all(bots.map((b) => serve(t, b, mode)));
+    await Promise.all(bots.map((b) => serve(t, b, modes[0]!)));
     await t.app.close();
     process.exit(0);
   }
 
   let stop = false;
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => (stop = true));
-  console.warn(`${bots.length} bots ready for ${mode}`);
+  console.warn(`${bots.length} bots ready for ${modes.join(' and ')}`);
   const sentAt = new Map<string, number>();
-  while (!stop) {
+  for (let turn = 0; !stop; turn++) {
     try {
-      for (const person of await waitingPeople(t, mode, seeded)) {
+      if (values.mode === 'both' && turn % 4 === 0) {
+        await likeBack(t, seeded);
+        await replyInMatches(t, seeded);
+      }
+      const waiting = await Promise.all(modes.map(async (mode) => (await waitingPeople(t, mode, seeded)).map((person) => ({ mode, person }))));
+      for (const { mode, person } of waiting.flat()) {
         // Let two real phones find each other first.
         if (Date.now() - person.joinedAt < PATIENCE_MS) continue;
         if (Date.now() - (sentAt.get(person.userId) ?? 0) < 8000) continue; // one is already on the way

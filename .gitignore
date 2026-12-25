@@ -21,3 +21,4 @@ tmp/
 infra/beta/livekit.generated.yaml
 infra/beta/oracle-stack/.terraform*
 *.tfstate*
+dump.rdb

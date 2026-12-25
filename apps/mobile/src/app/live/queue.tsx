@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { backend, type Mode } from '../../api';
-import { Bottom, Button, Glow, Gradient, T } from '../../components/ui';
+import { MyPhoto } from '../../components/MyPhoto';
+import { Bottom, Button, Glow, T } from '../../components/ui';
 import { useHeartbeat, useLiveCurrent } from '../../features/live/useLive';
 import { qk, useCatalog, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
@@ -70,8 +71,7 @@ export default function Queue() {
         <View style={styles.radar} accessibilityElementsHidden>
           {[0, 1, 2].map((i) => <Ring key={i} i={i} />)}
           <View style={styles.me}>
-            <Gradient colors={brand.grad} style={StyleSheet.absoluteFill} />
-            <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 30 }}>{me.data?.profile.firstName?.[0] ?? '·'}</T>
+            <MyPhoto size={30} />
           </View>
         </View>
         <T v="sub" color="rgba(255,255,255,0.72)" style={{ textAlign: 'center', minHeight: 60 }} accessibilityLiveRegion="polite">

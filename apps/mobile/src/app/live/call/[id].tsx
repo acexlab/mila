@@ -92,7 +92,12 @@ export default function Call() {
   }, [d, id]);
 
   if (!d) return <Loading />;
-  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline) return <Ended title="Call ended" />;
+  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline) {
+    if (d.state === 'failed') return <Ended title="The call didn't connect" />;
+    return leave.isSuccess
+      ? <Ended title="You left the call" sub="After the full minute, you can both choose to keep in touch." />
+      : <Ended title="They left the call" sub="It happens. Plenty more people to meet." />;
+  }
   const active = d.state === 'active';
   const total = 60_000;
   const left = d.endsAt ? Math.min(total, Math.max(0, Date.parse(d.endsAt) - now)) : total;

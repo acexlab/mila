@@ -102,3 +102,22 @@ jobs:
       - run: docker build -f apps/api/Dockerfile --target tooling -t mila-tooling:local .
       - run: docker build -t mila-caddy:local infra/beta/caddy
       - run: docker run --rm -e API_DOMAIN=a.example.com -e LIVEKIT_DOMAIN=l.example.com -e TURN_DOMAIN=t.example.com -v "$PWD/infra/beta/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" mila-caddy:local caddy validate --config /etc/caddy/Caddyfile
+
+  # The one-container test server (docs/guides/try-on-iphone.md): it must build, start, seed and answer.
+  one-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mila-one:local .
+      - name: It says what is missing when it is not configured
+        run: |
+          docker run -d --name bare -p 8081:8080 mila-one:local && sleep 5
+          curl -s http://127.0.0.1:8081/ | grep TEST_LOGIN_CODE
+          docker rm -f bare
+      - name: It starts within 1 GB
+        run: |
+          docker run -d --name one -m 1g -p 8080:8080 -e TEST_LOGIN_CODE=135790 -e PUBLIC_DOMAIN=localhost -e MEDIA_HOST=127.0.0.1 -e MEDIA_PORT=31105 mila-one:local
+          curl -fsS --retry 40 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/v1/health || { docker logs one; exit 1; }
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/v1/livekit/webhook)" = 404
