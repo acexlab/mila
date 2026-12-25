@@ -203,6 +203,8 @@ export const mockBackend: Backend = {
       state.session.decisionDeadline = new Date(Date.now() + 120_000).toISOString();
     }
   },
+  /** Demo mode has no audio server: the call screen shows a simulated waveform instead. */
+  liveAudioToken: async () => null,
   async liveSkip() {
     state.session = null;
   },
@@ -215,6 +217,13 @@ export const mockBackend: Backend = {
     s.revealedPhotoUrl = MOCK_PHOTOS[p.id];
     s.state = 'decided';
     return { matched: true, matchId: s.matchId };
+  },
+  // Demo mode holds no data, so there is nothing to download.
+  async requestExport() {
+    throw new ApiError(404, 'NOT_FOUND', "The demo doesn't store any data about you.", false, 'mock');
+  },
+  async exportStatus() {
+    return { status: 'none', downloadUrl: null, expiresAt: null };
   },
   async liveDecide(_id, decision) {
     const s = state.session!;

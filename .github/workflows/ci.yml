@@ -1,0 +1,104 @@
+# F07: every pull request and every push to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mila, POSTGRES_PASSWORD: mila, POSTGRES_DB: mila_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U mila -d mila_test" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://mila:mila@localhost:5432/mila_test
+      DIRECT_DATABASE_URL: postgresql://mila:mila@localhost:5432/mila_test
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @mila/api prisma:generate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - run: pnpm test
+
+  # Two fake phones hold a one-minute call through a real LiveKit server.
+  audio-call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mila, POSTGRES_PASSWORD: mila, POSTGRES_DB: mila }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U mila -d mila" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env: # throwaway values for this job only
+      DATABASE_URL: postgresql://mila:mila@localhost:5432/mila
+      DIRECT_DATABASE_URL: postgresql://mila:mila@localhost:5432/mila
+      REDIS_URL: redis://localhost:6379/0
+      JWT_ACCESS_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+      OTP_PEPPER: ci-only-ci-only-ci-only-ci-only-ci-only
+      PHONE_HASH_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+      PHONE_ENC_KEYS: 1:AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
+      PHONE_ENC_ACTIVE_VERSION: '1'
+      AUTH_PROVIDERS: otp
+      STORAGE_DRIVER: local
+      MEDIA_SIGNING_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+      LIVEKIT_API_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+      RUN_WORKERS_IN_API: 'true'
+      SEED_USERS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @mila/api prisma:generate
+      - run: pnpm db:migrate && pnpm db:seed
+      - name: Start LiveKit and the API
+        run: |
+          docker run -d --name livekit --network host -e LIVEKIT_KEYS="devkey: $LIVEKIT_API_SECRET" -e LIVEKIT_CONFIG='{port: 7880, rtc: {tcp_port: 7881, port_range_start: 50000, port_range_end: 50100, use_external_ip: false}, webhook: {api_key: devkey, urls: ["http://localhost:3000/v1/livekit/webhook"]}}' livekit/livekit-server:v1.14.1
+          pnpm --filter @mila/api build
+          (cd apps/api && node dist/src/main.js > /tmp/api.log 2>&1 &)
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/v1/health
+      - run: pnpm --filter @mila/api e2e:audio
+      - if: failure()
+        run: tail -50 /tmp/api.log; docker logs --tail 50 livekit
+
+  # The images and files the online server uses.
+  server-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Oracle stack file is up to date
+        run: |
+          python3 infra/beta/check-stack.py
+          bash -n infra/beta/bootstrap.sh
+      - run: docker build -f apps/api/Dockerfile --target runtime -t mila-api:local .
+      - run: docker build -f apps/api/Dockerfile --target tooling -t mila-tooling:local .
+      - run: docker build -t mila-caddy:local infra/beta/caddy
+      - run: docker run --rm -e API_DOMAIN=a.example.com -e LIVEKIT_DOMAIN=l.example.com -e TURN_DOMAIN=t.example.com -v "$PWD/infra/beta/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" mila-caddy:local caddy validate --config /etc/caddy/Caddyfile

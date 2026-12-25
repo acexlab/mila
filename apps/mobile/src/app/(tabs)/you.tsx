@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, backend } from '../../api';
 import { Icon } from '../../components/Icon';
@@ -21,7 +21,7 @@ export default function You() {
   const qc = useQueryClient();
   const me = useMe();
   const { signOut, ended } = useSession();
-  const [sheet, setSheet] = useState<'delete' | 'help' | null>(null);
+  const [sheet, setSheet] = useState<'delete' | 'help' | 'data' | null>(null);
   const [confirm, setConfirm] = useState('');
   const [cat, setCat] = useState<Cat>('safety');
   const [msg, setMsg] = useState('');
@@ -33,6 +33,20 @@ export default function You() {
   });
   const del = useMutation({ mutationFn: () => backend.deleteAccount(), onSuccess: () => { setSheet(null); ended(); } });
   const help = useMutation({ mutationFn: () => backend.grievance({ category: cat, message: msg.trim() }), onSuccess: () => { setSent(true); setMsg(''); } });
+
+  const data = useQuery({
+    queryKey: ['export'], queryFn: () => backend.exportStatus(), enabled: sheet === 'data', staleTime: 0,
+    refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3000 : false),
+  });
+  const askData = useMutation({ mutationFn: () => backend.requestExport(), onSuccess: (r) => qc.setQueryData(['export'], r) });
+  // Links last 5 minutes, so fetch a new one at the moment of the tap.
+  const openData = useMutation({
+    mutationFn: async () => {
+      const x = await backend.exportStatus();
+      if (x.downloadUrl) await Linking.openURL(x.downloadUrl);
+      else await data.refetch();
+    },
+  });
 
   if (!me.data) return <Loading />;
   const d = me.data;
@@ -73,6 +87,7 @@ export default function You() {
             <Cell first left={<IconTile name="sliders" bg={brand.tint} />} label="Preferences" onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} />
             <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
             <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
+            <Cell left={<IconTile name="shield" bg={brand.tint} />} label="Download my data" onPress={() => setSheet('data')} />
           </Group>
         </Section>
         {pause.error ? <T v="foot" color={brand.red}>{ApiError.message(pause.error)}</T> : null}
@@ -93,6 +108,20 @@ export default function You() {
         {del.error ? <T v="foot" color={brand.red}>{ApiError.message(del.error)}</T> : null}
         <Button kind="red" title="Delete My Account" disabled={confirm.trim() !== 'DELETE'} loading={del.isPending} onPress={() => del.mutate()} />
         <Button kind="plain" title="Keep My Account" onPress={() => setSheet(null)} />
+      </Sheet>
+
+      <Sheet open={sheet === 'data'} onClose={() => setSheet(null)}>
+        <T v="title3" style={{ textAlign: 'center' }}>Download your data</T>
+        <T v="sub" style={{ textAlign: 'center' }}>
+          {data.data?.status === 'ready' ? 'Your file is ready. It is deleted after 24 hours. Keep it private, because it includes your phone number.'
+            : data.data?.status === 'pending' ? 'Preparing your file. This usually takes a few seconds.'
+            : 'Get a file with everything MILA holds about you: your profile, photos, messages you sent and your activity.'}
+        </T>
+        {askData.error || openData.error || data.error ? <T v="foot" color={brand.red}>{ApiError.message(askData.error ?? openData.error ?? data.error)}</T> : null}
+        {data.data?.status === 'ready'
+          ? <Button kind="warm" title="Download" loading={openData.isPending} onPress={() => openData.mutate()} />
+          : <Button kind="warm" title={data.data?.status === 'failed' ? 'Try Again' : 'Prepare My File'} loading={askData.isPending || data.data?.status === 'pending'} onPress={() => askData.mutate()} />}
+        <Button kind="plain" title="Close" onPress={() => setSheet(null)} />
       </Sheet>
 
       <Sheet open={sheet === 'help'} onClose={() => setSheet(null)}>

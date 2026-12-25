@@ -8,6 +8,7 @@ import { ApiError, backend, type Mode } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Gradient, LiveDot, Pill, PressScale, T } from '../../components/ui';
 import { intentLabel } from '../../lib/format';
+import { micStatus } from '../../features/live/audio/mic';
 import { useCatalog, useMe } from '../../state/queries';
 import { brand, font, radius, useTheme } from '../../theme';
 
@@ -32,6 +33,13 @@ export default function Live() {
     onSuccess: (_r, mode) => router.push({ pathname: '/live/queue', params: { mode } }),
     onError: (e) => setErr(ApiError.message(e)),
   });
+  /** Microphone first: the explanation screen asks for it, and only then joins the queue. */
+  const joinAudio = async () => {
+    setErr(null);
+    const mic = await micStatus();
+    if (mic === 'granted') join.mutate('audio');
+    else router.push({ pathname: '/live/mic', params: mic === 'blocked' ? { blocked: '1' } : {} });
+  };
   const l = me.data?.limits;
   const p = me.data?.preferences;
   const show = !p ? '' : p.showGenders.length > 1 ? 'Everyone' : p.showGenders[0] === 'man' ? 'Men' : 'Women';
@@ -54,7 +62,7 @@ export default function Live() {
       </Pressable>
       {paused ? <T v="foot" color={brand.red}>Your profile is paused. Unpause it in You to use Live.</T> : null}
 
-      <PressScale disabled={join.isPending || paused} onPress={() => { setErr(null); join.mutate('audio'); }} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join audio match">
+      <PressScale disabled={join.isPending || paused} onPress={() => void joinAudio()} style={styles.tile} accessibilityRole="button" accessibilityLabel="Join audio match">
         <Gradient radial colors={brand.audioTile} style={StyleSheet.absoluteFill} />
         <View style={styles.meta}>
           <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="mic" size={14} color="#fff" /><T v="cap" color="#fff">Audio</T></View>

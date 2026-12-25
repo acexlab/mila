@@ -1,14 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { backend } from '../../../api';
 import { Icon, type IconName } from '../../../components/Icon';
 import { Gradient, Loading, PressScale, T } from '../../../components/ui';
 import { Ended } from '../../../features/live/Ended';
+import { PartnerLevel } from '../../../features/live/audio/PartnerLevel';
+import { useAudioCall } from '../../../features/live/audio/useAudioCall';
 import { useLiveSession, useNow } from '../../../features/live/useLive';
 import { ReportSheet } from '../../../features/safety/ReportSheet';
 import { clock } from '../../../lib/format';
@@ -18,6 +20,14 @@ import { brand, font, useTheme } from '../../../theme';
 const ICE = ["What's a song you've had on repeat this week?", 'Best thattukada you know, and why?', 'Mountains in Munnar or beach in Varkala?', 'What did you want to be at age ten?', "What's the most Kerala thing about you?"];
 const C = 2 * Math.PI * 47;
 
+/** Real call: bar heights follow the partner's audio level. */
+function LevelBar({ i, level }: { i: number; level: SharedValue<number> }) {
+  const shape = 0.45 + ((i * 37) % 60) / 110;
+  const s = useAnimatedStyle(() => ({ transform: [{ scaleY: 0.12 + level.value * shape }] }));
+  return <Animated.View style={[styles.bar, s]} />;
+}
+
+/** Demo mode (no audio server): a gentle simulated waveform. */
 function Bar({ i, on }: { i: number; on: boolean }) {
   const { reduceMotion } = useTheme();
   const h = useSharedValue(0.2);
@@ -41,7 +51,7 @@ function Ctl({ icon, label, on, red, onPress }: { icon: IconName; label: string;
 
 /**
  * One-minute audio match. The server owns the timer (endsAt) and the session state.
- * Audio transport (LiveKit) plugs in via POST /v1/live/sessions/:id/token; never recorded, no egress.
+ * Audio goes over LiveKit (useAudioCall): audio-only and never recorded.
  */
 export default function Call() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,6 +63,17 @@ export default function Call() {
   const [report, setReport] = useState(false);
   const leave = useMutation({ mutationFn: () => backend.liveLeave(id), onSuccess: () => void s.refetch() });
   const d = s.data;
+  const level = useSharedValue(0);
+  const onMicDenied = useCallback(() => {
+    void backend.liveLeave(id).catch(() => undefined);
+    router.replace({ pathname: '/live/mic', params: { blocked: '1' } });
+  }, [id]);
+  const onBackgrounded = useCallback(() => leave.mutate(), [leave]);
+  const audio = useAudioCall({ id, open: d?.state === 'connecting' || d?.state === 'active', muted, speaker, onMicDenied, onBackgrounded });
+  const hangUp = () => {
+    audio.hangUp();
+    leave.mutate();
+  };
 
   useEffect(() => {
     if (d && (d.state === 'ended' || d.state === 'decided') && d.decisionDeadline) router.replace({ pathname: '/live/decide/[id]', params: { id } });
@@ -69,7 +90,7 @@ export default function Call() {
       <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
       <View style={{ flex: 1, paddingTop: 62, paddingHorizontal: 20, gap: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <View style={styles.pill}><View style={[styles.dot, { backgroundColor: active ? brand.leaf : brand.warm1 }]} /><T v="foot" color="#fff">{active ? 'Live audio' : 'Connecting…'}</T></View>
+          <View style={styles.pill}><View style={[styles.dot, { backgroundColor: active ? brand.leaf : brand.warm1 }]} /><T v="foot" color="#fff">{audio.status === 'failed' ? 'Audio problem' : active ? 'Live audio' : 'Connecting…'}</T></View>
           <View style={styles.pill}><T v="foot" color="#fff">🔒 Not recorded</T></View>
         </View>
         <View style={styles.av}>
@@ -88,7 +109,9 @@ export default function Call() {
           <T v="sub" color="rgba(255,255,255,0.7)">{p.city}{p.sharedInterests.length ? ` · Both into ${p.sharedInterests.slice(0, 2).join(', ')}` : ''}</T>
         </View>
         <T color="#fff" style={styles.timer} accessibilityLabel={`${Math.ceil(left / 1000)} seconds left`}>{clock(left)}</T>
-        <View style={styles.wave} accessibilityElementsHidden>{Array.from({ length: 28 }, (_, i) => <Bar key={i} i={i} on={active && !muted} />)}</View>
+        <View style={styles.wave} accessibilityElementsHidden>{Array.from({ length: 28 }, (_, i) => (audio.available ? <LevelBar key={i} i={i} level={level} /> : <Bar key={i} i={i} on={active && !muted} />))}</View>
+        {audio.lk && audio.partnerTrack ? <PartnerLevel lk={audio.lk} track={audio.partnerTrack} level={level} /> : null}
+        {audio.status === 'failed' ? <T v="foot" color={brand.warm1} style={{ textAlign: 'center' }}>We couldn't connect the audio. Check your internet; no call is used if it never connects.</T> : null}
         <View style={styles.ice}>
           <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Icebreaker</T>
           <T color="#fff" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 24 }}>{ICE[ice]}</T>
@@ -98,10 +121,10 @@ export default function Call() {
           <Ctl icon={muted ? 'micoff' : 'mic'} label={muted ? 'Unmute' : 'Mute'} on={muted} onPress={() => setMuted((m) => !m)} />
           <Ctl icon="spk" label="Speaker" on={speaker} onPress={() => setSpeaker((x) => !x)} />
           <Ctl icon="flag" label="Report" onPress={() => setReport(true)} />
-          <Ctl icon="end" label="Leave" red onPress={() => leave.mutate()} />
+          <Ctl icon="end" label="Leave" red onPress={hangUp} />
         </View>
       </View>
-      <ReportSheet open={report} onClose={() => setReport(false)} context="audio" contextId={id} name={p.firstName} onDone={() => router.dismissTo('/(tabs)/live')} />
+      <ReportSheet open={report} onClose={() => setReport(false)} context="audio" contextId={id} name={p.firstName} onDone={() => { audio.hangUp(); router.dismissTo('/(tabs)/live'); }} />
     </View>
   );
 }

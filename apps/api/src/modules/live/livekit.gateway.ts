@@ -13,6 +13,7 @@ export interface LiveKitGateway {
   deleteRoom(name: string): Promise<void>;
   audioToken(room: string, identity: string): Promise<string>;
   receiveWebhook(rawBody: string, authHeader: string | undefined): Promise<LiveKitWebhookEvent>;
+  /** Address the PHONE connects to. */
   readonly url: string;
 }
 
@@ -27,7 +28,7 @@ export class LiveKitServerGateway implements LiveKitGateway {
     this.receiver = new WebhookReceiver(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
   }
   get url() {
-    return this.env.LIVEKIT_URL;
+    return this.env.LIVEKIT_PUBLIC_URL ?? this.env.LIVEKIT_URL;
   }
   async createRoom(name: string) {
     await this.rooms.createRoom({ name, maxParticipants: 2, emptyTimeout: 30, departureTimeout: 10 });

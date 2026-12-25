@@ -1,0 +1,28 @@
+# Filled in by bootstrap.sh. Audio is never recorded: no egress service exists.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50200
+  # Cloud servers sit behind a 1:1 address translation, so advertise both addresses
+  # (the internal one is for the bots, which run on the same server).
+  node_ip: __PUBLIC_IP__
+  use_external_ip: false
+  advertise_internal_ip: true
+turn:
+  enabled: true
+  domain: __TURN_DOMAIN__
+  udp_port: 3478
+  tls_port: 5349
+  external_tls: true
+  relay_range_start: 30000
+  relay_range_end: 40000
+room:
+  auto_create: false
+  max_participants: 2
+  empty_timeout: 30
+webhook:
+  api_key: __API_KEY__
+  urls: ["http://127.0.0.1:3000/v1/livekit/webhook"]
+logging:
+  level: warn

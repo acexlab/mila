@@ -8,6 +8,7 @@
  *   +91 99990 00001  Nikhil (man, looking for women)  — 30 people already liked him
  *   +91 99990 00002  Anjali (woman, looking for men)
  */
+import '../src/config/load-env-file';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import sharp from 'sharp';
@@ -99,12 +100,13 @@ async function main() {
   const nikhil = await makeUser(0, '+919999000001', { name: 'Nikhil', gender: 'man', show: ['woman'], age: 27, city: cities.find((c) => c.name === 'Kochi')!.id });
   const anjali = await makeUser(1, '+919999000002', { name: 'Anjali', gender: 'woman', show: ['man'], age: 26, city: cities.find((c) => c.name === 'Kochi')!.id });
   const fakes: string[] = [];
-  for (let i = 0; i < 200; i++) {
+  const total = Math.min(200, Math.max(2, Number(process.env.SEED_USERS) || 200));
+  for (let i = 0; i < total; i++) {
     const woman = i % 2 === 0;
     const name = woman ? WOMEN[(i / 2) % WOMEN.length]! : MEN[((i - 1) / 2) % MEN.length]!;
     const phone = `+9199990${String(10000 + i).padStart(5, '0')}`;
     fakes.push(await makeUser(i + 2, phone, { name, gender: woman ? 'woman' : 'man', show: woman ? ['man'] : ['woman'], age: 21 + Math.floor(rand() * 14) }));
-    if ((i + 1) % 25 === 0) console.warn(`  ${i + 1}/200 users`);
+    if ((i + 1) % 25 === 0) console.warn(`  ${i + 1}/${total} users`);
   }
   // 30 women already liked Nikhil, so the demo gets matches quickly.
   const likers = fakes.filter((_, i) => i % 2 === 0).slice(0, 30);
@@ -112,7 +114,7 @@ async function main() {
     await prisma.swipe.upsert({ where: { actorId_targetId: { actorId, targetId: nikhil } }, create: { id: newId(), actorId, targetId: nikhil, action: 'like' }, update: {} });
   }
   void anjali;
-  console.warn('dev seed done: 2 demo users (+919999000001, +919999000002) and 200 fake users');
+  console.warn(`dev seed done: 2 demo users (+919999000001, +919999000002) and ${total} fake users`);
   await app.close();
 }
 

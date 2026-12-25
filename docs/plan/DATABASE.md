@@ -201,3 +201,4 @@ Phone, birth date, exact location, original photo keys before approval, age-chec
 | Audio | never recorded |
 | Deleted accounts | profile hidden immediately, purged after 30 days (reports and audit kept, pseudonymised) |
 | Pass swipes | 30 days |
+| Data exports | 24 h after they are ready |

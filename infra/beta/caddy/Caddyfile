@@ -1,0 +1,35 @@
+{
+	admin off
+	servers :443 {
+		protocols h1 h2
+		listener_wrappers {
+			layer4 {
+				# Phones on networks that block UDP reach LiveKit's TURN server through port 443.
+				@turn tls sni {$TURN_DOMAIN}
+				route @turn {
+					tls
+					proxy 127.0.0.1:5349
+				}
+			}
+			tls
+		}
+	}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	# LiveKit calls the webhook on the private address; nothing outside needs it.
+	respond /v1/livekit/webhook 404
+	reverse_proxy 127.0.0.1:3000
+	header -Server
+}
+
+{$LIVEKIT_DOMAIN} {
+	reverse_proxy 127.0.0.1:7880
+	header -Server
+}
+
+# Exists so Caddy gets a certificate for TURN.
+{$TURN_DOMAIN} {
+	respond 404
+}
