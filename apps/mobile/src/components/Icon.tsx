@@ -3,7 +3,7 @@ import Svg, { Circle, Path, Rect, Defs, LinearGradient, Stop } from 'react-nativ
 /** Icons from the prototype (24px grid, stroke-based). */
 export type IconName =
   | 'discover' | 'live' | 'matches' | 'you' | 'back' | 'more' | 'x' | 'heart' | 'undo' | 'info' | 'verified' | 'pin'
-  | 'send' | 'check' | 'mic' | 'micoff' | 'spk' | 'flag' | 'end' | 'skip' | 'shield' | 'eye' | 'sliders' | 'help' | 'block' | 'plus';
+  | 'send' | 'check' | 'mic' | 'micoff' | 'spk' | 'flag' | 'end' | 'skip' | 'shield' | 'eye' | 'sliders' | 'help' | 'block' | 'plus' | 'lock' | 'eyeoff';
 
 export function Icon({ name, size = 24, color = '#000' }: { name: IconName; size?: number; color?: string }) {
   const s = { stroke: color, fill: 'none' as const, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -58,6 +58,10 @@ export function Icon({ name, size = 24, color = '#000' }: { name: IconName; size
       return (<Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} {...s} strokeWidth={2} /><Path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01" {...s} strokeWidth={2} /></Svg>);
     case 'block':
       return (<Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} {...s} strokeWidth={2} /><Path d="M5.6 5.6l12.8 12.8" {...s} strokeWidth={2} /></Svg>);
+    case 'lock':
+      return (<Svg width={size} height={size} viewBox="0 0 24 24"><Rect x={5} y={11} width={14} height={9.5} rx={2.5} {...s} strokeWidth={2.2} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" {...s} strokeWidth={2.2} /></Svg>);
+    case 'eyeoff':
+      return (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M4 4l16 16M9.5 5.4A10 10 0 0 1 12 5c6.400 0 10 7 10 7a17 17 0 0 1-3 3.800M6.300 7.300A16.500 16.500 0 0 0 2 12s3.600 7 10 7a9.700 9.700 0 0 0 4-.9M10 10.200a3 3 0 0 0 4 4" {...s} strokeWidth={2.2} /></Svg>);
     case 'plus':
       return (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" {...s} strokeWidth={2.4} /></Svg>);
   }

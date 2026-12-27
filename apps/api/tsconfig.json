@@ -14,5 +14,5 @@
     "declaration": false,
     "incremental": false
   },
-  "include": ["src", "test", "prisma"]
+  "include": ["src", "test", "prisma", "scripts"]
 }

@@ -30,6 +30,12 @@ export class AccountService {
     await this.redis.client.del(`live:ticket:${userId}`);
   }
 
+  async withdrawConsent(userId: string, doc: 'terms' | 'privacy') {
+    await this.prisma.consent.updateMany({ where: { userId, doc, withdrawnAt: null }, data: { withdrawnAt: new Date() } });
+    await this.audit.record({ actorId: userId, action: 'consent.withdrawn', targetType: 'user', targetId: userId, meta: { doc } });
+    await this.delete(userId);
+  }
+
   /** DPDP: grievances get a 30-day due date and show up for admins. */
   async grievance(userId: string, category: string, message: string) {
     const recent = await this.prisma.grievance.count({ where: { userId, createdAt: { gte: new Date(Date.now() - 86400_000) } } });

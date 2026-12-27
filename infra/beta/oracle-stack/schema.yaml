@@ -1,0 +1,52 @@
+title: MILA test server
+description: One Always Free server that runs the MILA API and audio calls for testing with fake people.
+schemaVersion: 1.1.0
+version: "20190304"
+locale: en
+variableGroups:
+  - title: Your settings
+    variables: [test_code, availability_domain_number]
+  - title: Optional
+    variables: [ssh_public_key, domain, git_ref, github_token]
+  - title: Filled in by Oracle
+    visible: false
+    variables: [tenancy_ocid, compartment_ocid, region]
+variables:
+  test_code:
+    type: password
+    title: Test sign-in code
+    description: Six digits you choose. Testers type it instead of an SMS code. Use only digits.
+    required: true
+    confirmation: false
+  availability_domain_number:
+    type: integer
+    title: Availability domain
+    description: Leave 1. If Oracle says "out of host capacity" and your region has several, try 2 or 3.
+    default: 1
+    minimum: 1
+    maximum: 3
+  ssh_public_key:
+    type: oci:core:ssh:publickey
+    title: SSH key
+    description: Only for advanced access. Leave empty to keep SSH closed.
+    required: false
+  domain:
+    type: string
+    title: Domain
+    description: Leave empty to use a free test address.
+    required: false
+  git_ref:
+    type: string
+    title: Code version
+    default: main
+    required: false
+  github_token:
+    type: password
+    title: GitHub token
+    description: Only if the repository is private. A fine-grained token with read-only Contents access.
+    required: false
+    confirmation: false
+outputs:
+  server_address: { type: link, title: Server address }
+  health_check: { type: link, title: Health check }
+  public_ip: { type: string, title: Public IP }

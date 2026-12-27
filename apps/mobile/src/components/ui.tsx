@@ -2,14 +2,14 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient as SvgGrad, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgGrad, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { brand, duration, ease, font, radius, type as typeScale, useTheme } from '../theme';
 import { Icon } from './Icon';
 
@@ -29,6 +29,7 @@ export function PressScale({ children, scale = 0.97, style, outerStyle, haptic, 
   const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return (
     <Pressable
+      accessibilityRole="button"
       {...rest}
       style={outerStyle}
       onPress={(e) => {
@@ -64,7 +65,7 @@ export function Button({ title, kind = 'dark', onPress, disabled, loading, icon,
       disabled={disabled || loading}
       onPress={onPress}
       outerStyle={style}
-      style={[styles.btn, { backgroundColor: bg[kind], opacity: disabled ? 0.35 : 1 }, kind === 'warm' && styles.warmShadow]}
+      style={[styles.btn, compact && styles.btnCompact, { backgroundColor: bg[kind], opacity: disabled ? 0.35 : 1 }, kind === 'warm' && !disabled && styles.warmShadow]}
     >
       {kind === 'warm' ? <LinearGradient colors={brand.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {inner}
@@ -84,7 +85,7 @@ export function Chip({ label, on, onPress, warm }: { label: string; on?: boolean
 }
 
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  const { c } = useTheme();
+  const { c, isDark } = useTheme();
   const i = Math.max(0, options.findIndex((o) => o.value === value));
   const x = useSharedValue(i);
   useEffect(() => {
@@ -93,7 +94,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   const thumb = useAnimatedStyle(() => ({ left: `${(x.value * 100) / options.length}%` }));
   return (
     <View style={[styles.seg, { backgroundColor: c.fill }]}>
-      <Animated.View style={[styles.segThumb, { width: `${100 / options.length}%`, backgroundColor: c.elev }, thumb]} />
+      <Animated.View style={[styles.segThumb, { width: `${100 / options.length}%`, backgroundColor: isDark ? '#63666C' : c.elev }, thumb]} />
       {options.map((o) => (
         <Pressable key={o.value} style={styles.segBtn} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }}>
           <Text style={{ fontFamily: o.value === value ? font.semibold : font.medium, fontSize: 14, color: c.label }}>{o.label}</Text>
@@ -164,7 +165,7 @@ export function LiveDot() {
   );
 }
 
-export function Progress({ step, of = 5 }: { step: number; of?: number }) {
+export function Progress({ step, of = 6 }: { step: number; of?: number }) {
   const { c } = useTheme();
   const w = useSharedValue(0);
   useEffect(() => {
@@ -172,7 +173,7 @@ export function Progress({ step, of = 5 }: { step: number; of?: number }) {
   }, [step, of, w]);
   const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: w.value }] }));
   return (
-    <View style={{ height: 4, borderRadius: 2, backgroundColor: c.fill, overflow: 'hidden' }} accessibilityLabel={`Step ${step} of ${of}`}>
+    <View style={{ height: 4, borderRadius: 2, backgroundColor: c.fill, overflow: 'hidden' }} accessibilityLabel={`Step ${Math.ceil(step)} of ${of}`}>
       <Animated.View style={[{ height: 4, width: '100%', transformOrigin: 'left' }, bar]}>
         <LinearGradient colors={brand.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       </Animated.View>
@@ -182,12 +183,15 @@ export function Progress({ step, of = 5 }: { step: number; of?: number }) {
 
 export function Input({ ref, ...props }: TextInputProps & { big?: boolean; ref?: Ref<TextInputInstance> }) {
   const { c } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
       ref={ref}
       placeholderTextColor={c.label3}
       {...props}
-      style={[styles.input, { backgroundColor: c.elev, color: c.label }, props.big && { fontSize: 26, textAlign: 'center', fontFamily: font.semibold }, props.style]}
+      onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
+      onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
+      style={[styles.input, { backgroundColor: c.elev, color: c.label, borderColor: focused ? brand.tint : 'transparent' }, props.big && { fontSize: 26, textAlign: 'center', fontFamily: font.semibold }, props.style]}
     />
   );
 }
@@ -219,7 +223,7 @@ export function Wordmark({ size = 30 }: { size?: number }) {
 }
 
 // ---------------------------------------------------------------- nav bar
-export function NavBar({ title, sub, back, right, dark: onDark }: { title?: string; sub?: string; back?: string; right?: ReactNode; dark?: boolean }) {
+export function NavBar({ title, sub, back, onBack, right, dark: onDark }: { title?: string; sub?: string; back?: string; onBack?: () => void; right?: ReactNode; dark?: boolean }) {
   const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const fg = onDark ? '#fff' : brand.tint;
@@ -228,7 +232,7 @@ export function NavBar({ title, sub, back, right, dark: onDark }: { title?: stri
       {!onDark ? <BlurView intensity={60} tint={isDark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { backgroundColor: c.bar }]} /> : null}
       <View style={{ minWidth: 60 }}>
         {back !== undefined ? (
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} style={styles.navbtn} accessibilityRole="button" accessibilityLabel={back || 'Back'}>
+          <Pressable onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} hitSlop={10} style={styles.navbtn} accessibilityRole="button" accessibilityLabel={back || 'Back'}>
             <Icon name="back" size={24} color={fg} />
             {back ? <Text style={{ color: fg, fontSize: 17, fontFamily: font.body }}>{back}</Text> : null}
           </Pressable>
@@ -246,11 +250,30 @@ export function NavBar({ title, sub, back, right, dark: onDark }: { title?: stri
 /** Bottom action area (the prototype's `.bottom`). */
 export function Bottom({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const insets = useSafeAreaInsets();
-  return <View style={[{ gap: 6, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12) + 8 }, style]}>{children}</View>;
+  return <View style={[{ gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12) + 8 }, style]}>{children}</View>;
 }
 
 export function Gradient({ colors, style, radial, locations }: { colors: readonly [string, string, ...string[]]; style?: StyleProp<ViewStyle>; radial?: boolean; locations?: readonly [number, number, ...number[]] }) {
   return <LinearGradient colors={colors} locations={locations} start={radial ? { x: 0.5, y: 0 } : { x: 0, y: 0 }} end={radial ? { x: 0.5, y: 1 } : { x: 1, y: 1 }} style={style} />;
+}
+
+/** Radial light, like CSS `radial-gradient(rx ry at x y, …)`. Everything is in percent of the box. */
+export function Glow({ colors, stops = [0, 55, 100], at = [50, 0], size = [120, 80] }: {
+  colors: readonly [string, string, string]; stops?: readonly [number, number, number]; at?: readonly [number, number]; size?: readonly [number, number];
+}) {
+  const id = `glow${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors[2] }]} pointerEvents="none">
+      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <Defs>
+          <RadialGradient id={id} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform={`translate(${at[0]} ${at[1]}) scale(${size[0]} ${size[1]})`}>
+            {colors.map((col, i) => <Stop key={col} offset={stops[i]! / 100} stopColor={col} />)}
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
 }
 
 export function Loading() {
@@ -275,6 +298,7 @@ export const textStyles = StyleSheet.create({ center: { textAlign: 'center' } as
 
 const styles = StyleSheet.create({
   btn: { borderRadius: radius.button, minHeight: 52, overflow: 'hidden', justifyContent: 'center' },
+  btnCompact: { minHeight: 40, borderRadius: 12 },
   btnInner: { minHeight: 52, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnText: { fontFamily: font.semibold, fontSize: 17 },
   warmShadow: { shadowColor: brand.warm2, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
@@ -288,8 +312,8 @@ const styles = StyleSheet.create({
   switch: { width: 51, height: 31, borderRadius: 16, padding: 2 },
   knob: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   pill: { borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 11, flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start' },
-  input: { fontFamily: font.body, fontSize: 17, borderRadius: radius.input, paddingHorizontal: 16, minHeight: 52 },
-  navbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  navTitle: { position: 'absolute', left: 70, right: 70, bottom: 8, alignItems: 'center' },
+  input: { fontFamily: font.body, fontSize: 17, borderRadius: radius.input, paddingHorizontal: 14, minHeight: 52, minWidth: 0, borderWidth: 2 },
+  navbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 8, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  navTitle: { position: 'absolute', left: 92, right: 92, bottom: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   navbtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 8 },
 });

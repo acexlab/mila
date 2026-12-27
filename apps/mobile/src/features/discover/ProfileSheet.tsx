@@ -4,6 +4,7 @@ import type { Card } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Button, Group, T } from '../../components/ui';
+import { CommonGround } from '../questions/CommonGround';
 import { intentLabel } from '../../lib/format';
 import { src } from '../../lib/img';
 import { brand, font, useTheme } from '../../theme';
@@ -21,11 +22,17 @@ export function ProfileSheet({ card, open, onClose, onLike, onPass, onReport }: 
       )).slice(0, 1)}
       <View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <T style={{ fontFamily: font.display, fontSize: 30 }}>{card.firstName}, {card.age}</T>
+          <T style={{ fontFamily: font.display, fontSize: 30, lineHeight: 36 }}>{card.firstName}, {card.age}</T>
           {card.verified ? <Icon name="verified" size={22} color={brand.blue} /> : null}
         </View>
         <T v="sub">{card.city} · {intentLabel(card.intent)}</T>
       </View>
+      {card.commonGround.length ? (
+        <Group style={{ paddingVertical: 16, paddingHorizontal: 18, gap: 10 }}>
+          <T v="title3">You and {card.firstName}</T>
+          <CommonGround lines={card.commonGround} color={c.label} />
+        </Group>
+      ) : null}
       {card.prompts.map((p) => (
         <Group key={p.promptId} style={{ paddingVertical: 16, paddingHorizontal: 18 }}>
           <T v="cap" color={brand.tint} style={{ fontFamily: font.bold, textTransform: 'uppercase', letterSpacing: 0.8 }}>{p.question}</T>

@@ -6,7 +6,7 @@ import { OutboxPublisher } from './outbox.publisher';
 import { OutboxService } from './outbox.service';
 import { PhoneCryptoService } from './phone-crypto.service';
 import { PrismaService } from './prisma.service';
-import { PushService } from './push.service';
+import { FcmPushSender, PUSH_SENDER, PushService } from './push.service';
 import { RateLimitService } from './rate-limit.service';
 import { RealtimeBus } from './realtime-bus.service';
 import { RedisService } from './redis.service';
@@ -16,6 +16,7 @@ import { UsageService } from './usage.service';
 const providers = [
   PrismaService, RedisService, PhoneCryptoService, AppConfigService, RateLimitService, AuditService, OutboxService,
   OutboxPublisher, RealtimeBus, PushService, StorageService, UsageService, IdempotencyInterceptor,
+  { provide: PUSH_SENDER, useClass: FcmPushSender },
 ];
 
 @Global()

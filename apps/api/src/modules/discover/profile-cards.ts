@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { ageFromBirthDate, type PublicProfileDto } from '@mila/shared';
+import { ageFromBirthDate, commonGround, type PublicProfileDto } from '@mila/shared';
 import { PrismaService } from '../../infra/prisma.service';
+import { MatchAnswersService } from '../match-answers/match-answers.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 
 /** Builds PublicProfileDto explicitly. Never phone, birth date, exact location, or anyone's decisions. */
 @Injectable()
 export class ProfileCards {
-  constructor(private readonly prisma: PrismaService, private readonly photos: PhotoMapper) {}
+  constructor(private readonly prisma: PrismaService, private readonly photos: PhotoMapper, private readonly answers: MatchAnswersService) {}
 
   async build(viewerId: string, userIds: string[]): Promise<PublicProfileDto[]> {
     if (!userIds.length) return [];
-    const [rows, mine, photos] = await Promise.all([
+    const [rows, mine, photos, answersOf] = await Promise.all([
       this.prisma.profile.findMany({
         where: { userId: { in: userIds } },
         include: {
@@ -20,6 +21,7 @@ export class ProfileCards {
       }),
       this.prisma.userInterest.findMany({ where: { userId: viewerId }, select: { interestId: true } }),
       this.photos.approvedFor(userIds),
+      this.answers.publicProfiles([viewerId, ...userIds]),
     ]);
     const myIds = new Set(mine.map((m) => m.interestId));
     const byId = new Map(rows.map((r) => [r.userId, r]));
@@ -37,6 +39,7 @@ export class ProfileCards {
         prompts: r.user.prompts.map((p) => ({ promptId: p.promptId, question: p.prompt.text, answer: p.answer })),
         interests: r.user.interests.map((i) => ({ id: i.interest.id, slug: i.interest.slug, label: i.interest.label })),
         sharedInterestIds: r.user.interests.filter((i) => myIds.has(i.interestId)).map((i) => i.interestId),
+        commonGround: commonGround(answersOf(viewerId), answersOf(r.userId)),
       }));
   }
 }

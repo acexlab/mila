@@ -21,6 +21,9 @@ describe('source safety', () => {
   it('has no console logging that could leak tokens, phones or messages', () => {
     expect(files.filter((f) => /console\.(log|info|debug|warn)\(/.test(fs.readFileSync(f, 'utf8')))).toEqual([]);
   });
+  it('never records calls or enables LiveKit egress', () => {
+    expect(files.filter((f) => /egress|MediaRecorder|startRecording|roomRecord/i.test(fs.readFileSync(f, 'utf8')))).toEqual([]);
+  });
   it('never requests device location', () => {
     expect(files.filter((f) => fs.readFileSync(f, 'utf8').includes('expo-location'))).toEqual([]);
   });

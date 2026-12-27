@@ -18,3 +18,7 @@ apps/mobile/dist/
 !.vscode/extensions.json
 tmp/
 .storage/
+infra/beta/livekit.generated.yaml
+infra/beta/oracle-stack/.terraform*
+*.tfstate*
+dump.rdb

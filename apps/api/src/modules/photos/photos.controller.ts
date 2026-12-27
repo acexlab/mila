@@ -46,7 +46,9 @@ export class MediaController {
     if (!k || !this.storage.verifyLocal('get', k, Number(e), s)) throw new AppError('NOT_FOUND', 'Not found');
     const body = await this.storage.get(k);
     if (!body) throw new AppError('NOT_FOUND', 'Not found');
-    res.setHeader('Content-Type', 'image/jpeg');
+    const json = k.endsWith('.json'); // a data export
+    res.setHeader('Content-Type', json ? 'application/json' : 'image/jpeg');
+    if (json) res.setHeader('Content-Disposition', 'attachment; filename="mila-my-data.json"');
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(body);
   }

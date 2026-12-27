@@ -8,7 +8,8 @@ import { qk } from '../../state/queries';
  * authority either way). Fast while queued or in a session, idle otherwise.
  */
 export function useLiveCurrent(active: boolean) {
-  return useQuery({ queryKey: qk.live, queryFn: () => backend.liveCurrent(), refetchInterval: active ? 1000 : false, staleTime: 0 });
+  // gcTime 0: a remembered answer would send the next search straight back into the session that just ended.
+  return useQuery({ queryKey: qk.live, queryFn: () => backend.liveCurrent(), refetchInterval: active ? 1000 : false, staleTime: 0, gcTime: 0 });
 }
 
 export function useLiveSession(id: string, intervalMs = 1500) {

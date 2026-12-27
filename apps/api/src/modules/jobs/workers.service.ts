@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { ENV, type Env } from '../../config/env';
 import { OutboxPublisher } from '../../infra/outbox.publisher';
 import { RedisService } from '../../infra/redis.service';
+import { ExportService } from '../account/export.service';
 import { LiveSessionsService } from '../live/live-sessions.service';
 import { MatcherService } from '../live/matcher.service';
 import { PHOTO_QUEUE } from '../photos/photo-jobs';
@@ -11,7 +12,7 @@ import { RetentionService } from './retention.service';
 
 /**
  * Background loops: outbox publisher, live matcher, live session timers, photo processing,
- * nightly retention. Runs in `worker.ts`, or inside the API when RUN_WORKERS_IN_API=true (dev).
+ * data exports, nightly retention. Runs in `worker.ts`, or inside the API when RUN_WORKERS_IN_API=true (dev).
  */
 @Injectable()
 export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -28,6 +29,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly photos: PhotoProcessor,
     private readonly retention: RetentionService,
     private readonly redis: RedisService,
+    private readonly exports: ExportService,
   ) {}
 
   /** Set by worker.ts; in the API only when RUN_WORKERS_IN_API is on. Never in tests. */
@@ -41,6 +43,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     this.every('outbox', 500, () => this.outbox.publishBatch());
     this.every('matcher', 500, () => this.matcher.tickAll());
     this.every('live-timers', 1000, () => this.sessions.sweep());
+    this.every('exports', 5000, () => this.exports.processPending());
     this.every('retention', 6 * 3600_000, () => this.retention.runAll());
     this.photoWorker = new Worker(PHOTO_QUEUE, async (job) => this.photos.process(String(job.data.photoId)), {
       connection: this.redis.bullConnection(),

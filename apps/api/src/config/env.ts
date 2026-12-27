@@ -14,7 +14,7 @@ const key32 = z
 
 export const envSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().int().default(3000),
     HOST: z.string().default('0.0.0.0'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -26,6 +26,8 @@ export const envSchema = z
     JWT_AUDIENCE: z.string().default('mila-app'),
     OTP_PEPPER: z.string().min(32),
     DEV_OTP_ECHO: bool,
+    /** Staging only: the one sign-in code testers share. No SMS is sent. Holds fake people only, never real users. */
+    TEST_LOGIN_CODE: z.string().regex(/^\d{6}$/, 'must be 6 digits').optional(),
     PHONE_HASH_KEY: key32,
     /** "1:<base64>,2:<base64>" — every version that may still be decrypted. */
     PHONE_ENC_KEYS: z.string().transform((v, ctx) => {
@@ -57,6 +59,8 @@ export const envSchema = z
     S3_FORCE_PATH_STYLE: bool,
     MEDIA_SIGNING_SECRET: z.string().min(32).optional(),
     LIVEKIT_URL: z.string().default('ws://localhost:7880'),
+    /** Address phones use (wss://…) when the API reaches LiveKit on a private one. */
+    LIVEKIT_PUBLIC_URL: z.string().optional(),
     LIVEKIT_API_KEY: z.string().default('devkey'),
     LIVEKIT_API_SECRET: z.string().default('secret'),
     RUN_WORKERS_IN_API: bool,
@@ -64,6 +68,17 @@ export const envSchema = z
   .superRefine((e, ctx) => {
     if (!e.PHONE_ENC_KEYS.has(e.PHONE_ENC_ACTIVE_VERSION)) {
       ctx.addIssue({ code: 'custom', message: 'PHONE_ENC_ACTIVE_VERSION has no key in PHONE_ENC_KEYS' });
+    }
+    if (e.NODE_ENV === 'staging') {
+      if (e.AUTH_PROVIDERS.includes('otp') && !e.TEST_LOGIN_CODE) {
+        ctx.addIssue({ code: 'custom', message: 'TEST_LOGIN_CODE is required for otp login on staging' });
+      }
+      if (e.DEV_OTP_ECHO) ctx.addIssue({ code: 'custom', message: 'DEV_OTP_ECHO is not allowed on staging' });
+    } else if (e.TEST_LOGIN_CODE) {
+      ctx.addIssue({ code: 'custom', message: 'TEST_LOGIN_CODE is for staging only' });
+    }
+    if (e.NODE_ENV === 'staging' || e.NODE_ENV === 'production') {
+      if (e.LIVEKIT_API_SECRET.length < 32) ctx.addIssue({ code: 'custom', message: 'LIVEKIT_API_SECRET must be at least 32 characters' });
     }
     if (e.NODE_ENV === 'production') {
       if (e.AUTH_PROVIDERS.includes('otp')) {

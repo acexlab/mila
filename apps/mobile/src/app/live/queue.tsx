@@ -1,12 +1,14 @@
+import { MATCH_QUESTIONS } from '@mila/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import { backend, type Mode } from '../../api';
-import { Bottom, Button, Gradient, T } from '../../components/ui';
+import { MyPhoto } from '../../components/MyPhoto';
+import { Bottom, Button, Glow, T } from '../../components/ui';
 import { useHeartbeat, useLiveCurrent } from '../../features/live/useLive';
-import { qk, useCatalog, useMe } from '../../state/queries';
+import { qk, useCatalog, useMatchAnswers, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
 
 function Ring({ i }: { i: number }) {
@@ -15,17 +17,23 @@ function Ring({ i }: { i: number }) {
   useEffect(() => {
     if (!reduceMotion) t.set(withDelay(i * 900, withRepeat(withTiming(1, { duration: 2700, easing: ease.out }), -1, false)));
   }, [t, i, reduceMotion]);
-  const s = useAnimatedStyle(() => ({ opacity: 0.5 * (1 - t.value), transform: [{ scale: 0.3 + t.value }] }));
+  const s = useAnimatedStyle(() => ({ opacity: 0.8 * (1 - t.value), transform: [{ scale: 0.3 + t.value }] }));
   return <Animated.View style={[styles.ring, s]} />;
 }
 
-const STEPS = (city: string) => [`Looking for people near ${city}…`, 'Checking who shares your interests…', 'Almost there…'];
+const STEPS = (city: string, topics: string) => [
+  `Looking for people near ${city}…`, topics ? `Comparing your answers on ${topics}…` : 'Checking who shares your interests…', 'Almost there…',
+];
 
 export default function Queue() {
   const { mode } = useLocalSearchParams<{ mode: Mode }>();
   const qc = useQueryClient();
   const me = useMe();
   const cat = useCatalog();
+  const mine = useMatchAnswers().data;
+  // What the person marked as most important, or else what they answered first.
+  const ids = mine ? (mine.priorities.length ? mine.priorities : Object.keys(mine.answers).slice(0, 2)) : [];
+  const topics = MATCH_QUESTIONS.filter((q) => ids.includes(q.id)).map((q) => (q.id === 'sunday' ? q.topic : q.topic.toLowerCase())).join(' and ');
   const cur = useLiveCurrent(true);
   const [step, setStep] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -61,7 +69,7 @@ export default function Queue() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Gradient radial colors={brand.liveGrad} style={StyleSheet.absoluteFill} />
+      <Glow colors={brand.liveGrad} />
       <View style={{ flex: 1, justifyContent: 'space-between', paddingTop: 90 }}>
         <View style={{ alignItems: 'center' }}>
           <T v="cap" color={brand.warm1} style={{ fontFamily: font.bold, letterSpacing: 1.2, textTransform: 'uppercase' }}>{mode === 'audio' ? 'Audio match' : 'Random chat'}</T>
@@ -70,12 +78,11 @@ export default function Queue() {
         <View style={styles.radar} accessibilityElementsHidden>
           {[0, 1, 2].map((i) => <Ring key={i} i={i} />)}
           <View style={styles.me}>
-            <Gradient colors={brand.grad} style={StyleSheet.absoluteFill} />
-            <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 30 }}>{me.data?.profile.firstName?.[0] ?? '·'}</T>
+            <MyPhoto size={30} />
           </View>
         </View>
         <T v="sub" color="rgba(255,255,255,0.72)" style={{ textAlign: 'center', minHeight: 60 }} accessibilityLiveRegion="polite">
-          {timedOut ? 'Try again in a minute, or browse Discover.' : STEPS(city)[step]}
+          {timedOut ? 'Try again in a minute, or browse Discover.' : STEPS(city, topics)[step]}
         </T>
       </View>
       <Bottom>
@@ -88,6 +95,6 @@ export default function Queue() {
 
 const styles = StyleSheet.create({
   radar: { height: 300, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 280, height: 280, borderRadius: 140, borderWidth: 1.5, borderColor: brand.stampLike },
+  ring: { position: 'absolute', width: 280, height: 280, borderRadius: 140, borderWidth: 1.5, borderColor: brand.warm1 },
   me: { width: 92, height: 92, borderRadius: 46, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
 });

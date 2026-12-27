@@ -1,0 +1,91 @@
+# Builds an installable Android test APK. No Expo account and no laptop needed.
+# On a push: demo mode with built-in sample data. Run by hand with a server address: the real app
+# connected to that server (docs/guides/go-online.md).
+# The APK is signed with the standard debug key, so it is for testing only, never for the Play Store.
+name: Android test APK
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/android-test-apk.yml'
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Server address, for example https://api.1-2-3-4.sslip.io (empty = demo mode)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}-${{ inputs.api_url }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_MOCK: ${{ inputs.api_url && '0' || '1' }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      KIND: ${{ inputs.api_url && 'online' || 'demo' }}
+      EXPO_PUBLIC_MOCK_AUTOLOGIN: '0'
+      EXPO_NO_TELEMETRY: '1'
+      CI: '1'
+    steps:
+      - name: Check the server address
+        if: inputs.api_url
+        run: |
+          [[ "$EXPO_PUBLIC_API_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::Use https://... with no path or spaces"; exit 1; }
+          curl -fsS --max-time 20 "$EXPO_PUBLIC_API_URL/v1/health" || { echo "::error::The server is not answering yet. Open $EXPO_PUBLIC_API_URL/v1/health and try again when it says ok."; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Mobile checks
+        working-directory: apps/mobile
+        run: |
+          pnpm typecheck
+          pnpm test --ci
+
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the APK (phones only, arm64 + armv7)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Name the APK
+        id: apk
+        run: |
+          name="mila-$KIND-$(git rev-parse --short HEAD).apk"
+          mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mila-${{ env.KIND }}-apk
+          path: ${{ steps.apk.outputs.name }}
+          retention-days: 14

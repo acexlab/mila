@@ -2,7 +2,7 @@ import { newId } from '../src/common/ids';
 import { createApp, makeUser, resetDb, type Ctx } from './helpers';
 
 const ids = (body: { profiles: { userId: string }[] }) => body.profiles.map((p) => p.userId);
-const swipe = (ctx: Ctx, auth: object, targetId: string, action = 'like') =>
+const swipe = (ctx: Ctx, auth: Record<string, string>, targetId: string, action = 'like') =>
   ctx.http.post('/v1/discover/swipes').set(auth).set('Idempotency-Key', `k-${newId()}`).send({ targetId, action });
 
 describe('D01 quotas, D02 candidates, D03 swipes, C02 chat, S01 safety', () => {
@@ -35,7 +35,7 @@ describe('D01 quotas, D02 candidates, D03 swipes, C02 chat, S01 safety', () => {
       expect(ids(r.body)).not.toContain(x.userId);
     }
     const card = r.body.profiles[0];
-    expect(Object.keys(card).sort()).toEqual(['age', 'city', 'firstName', 'intent', 'interests', 'photos', 'prompts', 'sharedInterestIds', 'userId', 'verified']);
+    expect(Object.keys(card).sort()).toEqual(['age', 'city', 'commonGround', 'firstName', 'intent', 'interests', 'photos', 'prompts', 'sharedInterestIds', 'userId', 'verified']);
   });
 
   it('paginates with a stable cursor', async () => {

@@ -12,7 +12,8 @@ export class OutboxPublisher {
   constructor(private readonly prisma: PrismaService, private readonly bus: RealtimeBus, private readonly push: PushService) {}
 
   async publishBatch(limit = 100): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
+    const pushes: { to: string[]; type: string }[] = [];
+    const count = await this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ id: bigint; type: string; payload: { eventId: string; to: string[]; data: Record<string, unknown> }; attempts: number }[]>`
         SELECT id, type, payload, attempts FROM outbox_events
         WHERE published_at IS NULL AND attempts < ${MAX_ATTEMPTS}
@@ -20,8 +21,8 @@ export class OutboxPublisher {
       for (const r of rows) {
         try {
           await this.bus.emit(r.payload.to, r.type, r.payload.data, r.payload.eventId);
-          await this.push.send(r.payload.to, r.type);
           await tx.outboxEvent.update({ where: { id: r.id }, data: { publishedAt: new Date(), attempts: { increment: 1 } } });
+          pushes.push({ to: r.payload.to, type: r.type });
         } catch (e) {
           this.log.warn({ id: String(r.id), err: (e as Error).message }, 'outbox publish failed');
           await tx.outboxEvent.update({ where: { id: r.id }, data: { attempts: { increment: 1 }, lastError: (e as Error).message.slice(0, 500) } });
@@ -29,5 +30,8 @@ export class OutboxPublisher {
       }
       return rows.length;
     });
+    // After the commit: a slow push service must not hold the transaction open and replay socket events.
+    for (const p of pushes) await this.push.send(p.to, p.type);
+    return count;
   }
 }

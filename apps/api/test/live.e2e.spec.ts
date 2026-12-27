@@ -22,10 +22,10 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
 
   const man = (s: UserSpec = {}) => makeUser(ctx, { gender: 'man', show: ['woman'], ...s });
   const woman = (s: UserSpec = {}) => makeUser(ctx, { gender: 'woman', show: ['man'], ...s });
-  const join = (u: { auth: object }, mode: 'audio' | 'chat') => ctx.http.post(`/v1/live/${mode}/join`).set(u.auth);
-  const current = async (u: { auth: object }) => (await ctx.http.get('/v1/live/current').set(u.auth).expect(200)).body;
+  const join = (u: { auth: Record<string, string> }, mode: 'audio' | 'chat') => ctx.http.post(`/v1/live/${mode}/join`).set(u.auth);
+  const current = async (u: { auth: Record<string, string> }) => (await ctx.http.get('/v1/live/current').set(u.auth).expect(200)).body;
   const hook = (event: string, room: string, identity?: string) =>
-    ctx.http.post('/v1/livekit/webhook').set('Authorization', 'valid-signature').set('Content-Type', 'application/json').send(JSON.stringify({ event, room, identity }));
+    ctx.http.post('/v1/livekit/webhook').set('Authorization', 'valid-signature').set('Content-Type', 'application/webhook+json').send(JSON.stringify({ event, room, identity }));
 
   async function pairChat() {
     const a = await man({ interests: ['music', 'cinema', 'trekking'] });
@@ -40,7 +40,7 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
 
   it('random chat: pairs two compatible people, partner DTO is blurred-only, quota consumed at start', async () => {
     const { a, dto } = await pairChat();
-    expect(dto.partner).toEqual({ firstName: 'Meera', age: 26, city: 'Kochi', blurredPhotoUrl: expect.stringContaining('blur.jpg'), sharedInterests: expect.arrayContaining(['Music', 'Cinema']) });
+    expect(dto.partner).toEqual({ firstName: 'Meera', age: 26, city: 'Kochi', blurredPhotoUrl: expect.stringContaining('blur.jpg'), sharedInterests: expect.arrayContaining(['Music', 'Cinema']), commonGround: [], icebreakers: [] });
     expect(JSON.stringify(dto)).not.toMatch(/display\.jpg|thumb\.jpg|phone|birth/);
     expect(dto.state).toBe('active');
     const usage = await ctx.prisma.dailyUsage.findFirst({ where: { userId: a.userId } });
@@ -213,7 +213,7 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
   });
 
   it('simulated 200 users: nobody in two sessions, no blocked pairs, preferences respected both ways', async () => {
-    const users: { userId: string; gender: string; show: string[]; age: number; ageMin: number; ageMax: number; auth: object }[] = [];
+    const users: { userId: string; gender: string; show: string[]; age: number; ageMin: number; ageMax: number; auth: Record<string, string> }[] = [];
     const genders = ['man', 'woman'] as const;
     for (let i = 0; i < 200; i++) {
       const g = genders[i % 2]!;

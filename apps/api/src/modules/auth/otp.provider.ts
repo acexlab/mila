@@ -15,7 +15,7 @@ export class ConsoleOtpProvider implements OtpProvider {
   readonly name = 'console';
   async send(phoneE164: string, code: string) {
     if (process.env.NODE_ENV === 'production') throw new Error('ConsoleOtpProvider is disabled in production');
-    if (process.env.NODE_ENV === 'test') return;
+    if (process.env.NODE_ENV !== 'development') return; // tests and staging: nothing is printed
     process.stdout.write(`\n[DEV OTP] ${phoneE164.slice(0, 3)}•••••${phoneE164.slice(-4)} → ${code}\n\n`);
   }
 }
