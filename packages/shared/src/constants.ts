@@ -19,5 +19,7 @@ export const APP_CONFIG_DEFAULTS = {
   live_chat_enabled: true,
   discover_enabled: true,
   login_enabled: true,
+  /** Off until staff can review selfies, so no face photo is collected that nobody looks at. */
+  photo_check_enabled: false,
 } as const;
 export type AppConfigKey = keyof typeof APP_CONFIG_DEFAULTS;

@@ -13,7 +13,9 @@ export const qk = {
   liveLines: (id: string) => ['live', 'lines', id] as const,
 };
 
-export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => backend.me() });
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => backend.me(),
+  // While a selfie is being checked, look for the answer now and then.
+  refetchInterval: (q) => (q.state.data?.photoCheck.status === 'in_review' ? 15_000 : false) });
 export const useCatalog = () => useQuery({ queryKey: qk.catalog, queryFn: () => backend.catalog(), staleTime: Infinity });
 export const useMatchAnswers = () => useQuery({ queryKey: qk.matchAnswers, queryFn: () => backend.matchAnswers() });
 

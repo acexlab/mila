@@ -28,6 +28,8 @@ export const envSchema = z
     DEV_OTP_ECHO: bool,
     /** Staging only: the one sign-in code testers share. No SMS is sent. Holds fake people only, never real users. */
     TEST_LOGIN_CODE: z.string().regex(/^\d{6}$/, 'must be 6 digits').optional(),
+    /** Test servers only: selfie checks approve themselves after a few seconds. The badge then proves nothing. */
+    TEST_SELFIE_REVIEW: bool,
     PHONE_HASH_KEY: key32,
     /** "1:<base64>,2:<base64>" — every version that may still be decrypted. */
     PHONE_ENC_KEYS: z.string().transform((v, ctx) => {
@@ -85,6 +87,7 @@ export const envSchema = z
         ctx.addIssue({ code: 'custom', message: 'The console OTP provider is not allowed in production' });
       }
       if (e.DEV_OTP_ECHO) ctx.addIssue({ code: 'custom', message: 'DEV_OTP_ECHO is not allowed in production' });
+      if (e.TEST_SELFIE_REVIEW) ctx.addIssue({ code: 'custom', message: 'TEST_SELFIE_REVIEW is not allowed in production' });
       if (e.STORAGE_DRIVER === 'local') ctx.addIssue({ code: 'custom', message: 'local storage is dev only' });
       if (!e.APP_CHECK_ENFORCE) ctx.addIssue({ code: 'custom', message: 'APP_CHECK_ENFORCE must be true in production' });
     }

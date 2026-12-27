@@ -53,6 +53,8 @@ export class PushService {
         return { title: 'MILA', body: 'You have a new match', kind: 'match' };
       case 'chat.message':
         return { title: 'MILA', body: 'You have a new message', kind: 'message' };
+      case 'photo_check.decided':
+        return { title: 'MILA', body: 'Your photo check is done', kind: 'photo_check' };
       default:
         return null;
     }

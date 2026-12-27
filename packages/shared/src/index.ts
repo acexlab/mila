@@ -5,3 +5,4 @@ export * from './constants';
 export * from './text-filter';
 export * from './time';
 export * from './match-questions';
+export * from './photo-check';

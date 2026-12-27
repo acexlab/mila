@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, backend } from '../../api';
-import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Button, Cell, Chip, Gradient, Group, IconTile, Input, Loading, Section, Switch, T } from '../../components/ui';
+import { PhotoCheckCard } from '../../features/photo-check/PhotoCheckCard';
+import { VerifiedBadge } from '../../features/photo-check/VerifiedBadge';
 import { intentLabel } from '../../lib/format';
 import { qk, useMatchAnswers, useMe } from '../../state/queries';
 import { useSession } from '../../state/session';
@@ -67,12 +68,14 @@ export default function You() {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
               <T v="title3">{d.profile.firstName}, {d.profile.age}</T>
-              {d.ageCheck === 'passed' ? <Icon name="verified" size={18} color={brand.blue} /> : null}
+              {d.photoCheck.status === 'verified' ? <VerifiedBadge size={18} /> : null}
             </View>
             <T v="foot">{d.profile.city} · {intentLabel(d.profile.intent)}</T>
           </View>
           <Button kind="grey" compact title="Edit" style={{ paddingHorizontal: 4 }} onPress={() => router.push('/(onboarding)/profile')} />
         </Group>
+
+        <PhotoCheckCard check={d.photoCheck} />
 
         <Section title="Today">
           <Group>

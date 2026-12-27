@@ -5,6 +5,7 @@ import { AuditService } from '../../infra/audit.service';
 import { OutboxService } from '../../infra/outbox.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { RedisService } from '../../infra/redis.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { endLiveSession, OPEN_STATES } from '../live/live-end';
 
 @Injectable()
@@ -14,6 +15,7 @@ export class AccountService {
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
     private readonly redis: RedisService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   /** S03: status deleted, sessions revoked, hidden, matches ended. Purge job removes data after 30 days. */
@@ -27,6 +29,7 @@ export class AccountService {
       await tx.pushToken.deleteMany({ where: { userId } });
       await this.audit.record({ actorId: userId, action: 'account.delete_requested', targetType: 'user', targetId: userId }, tx);
     });
+    await this.photoCheck.withdraw(userId); // selfies don't wait for the 30-day purge
     await this.redis.client.del(`live:ticket:${userId}`);
   }
 

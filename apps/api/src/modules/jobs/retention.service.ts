@@ -2,12 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma.service';
 import { StorageService } from '../../infra/storage.service';
 import { ExportService } from '../account/export.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 
 /** DATABASE.md §6 retention. Each rule is idempotent and tested with backdated rows. */
 @Injectable()
 export class RetentionService {
   private readonly log = new Logger('Retention');
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService, private readonly exports: ExportService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService, private readonly exports: ExportService, private readonly photoCheck: PhotoCheckService) {}
 
   async runAll(now = new Date()) {
     const ago = (h: number) => new Date(now.getTime() - h * 3600_000);
@@ -22,8 +23,9 @@ export class RetentionService {
     const sessions = await this.prisma.authSession.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: ago(24 * 30) } }] } });
     const outbox = await this.prisma.outboxEvent.deleteMany({ where: { publishedAt: { lt: ago(24 * 7) } } });
     const exports = await this.exports.deleteExpired(now);
+    const selfies = await this.photoCheck.cleanUp(now);
     const purged = await this.purgeDeleted(ago(30 * 24));
-    const r = { otp: otp.count, idempotency: idem.count, passSwipes: passes.count, liveChat: chat, sessions: sessions.count, outbox: outbox.count, exports, purgedUsers: purged };
+    const r = { otp: otp.count, idempotency: idem.count, passSwipes: passes.count, liveChat: chat, sessions: sessions.count, outbox: outbox.count, exports, selfies, purgedUsers: purged };
     this.log.log(r, 'retention run');
     return r;
   }
@@ -36,6 +38,8 @@ export class RetentionService {
       for (const p of photos) for (const k of [p.originalKey, p.displayKey, p.thumbKey, p.blurredKey]) if (k) await this.storage.delete(k).catch(() => undefined);
       await this.prisma.$transaction([
         this.prisma.profilePhoto.deleteMany({ where: { userId: id } }),
+        // Rows that still name a file stay for the clean-up, which deletes the file first.
+        this.prisma.photoCheck.deleteMany({ where: { userId: id, selfieKey: null, uploadKey: null } }),
         this.prisma.profilePrompt.deleteMany({ where: { userId: id } }),
         this.prisma.userInterest.deleteMany({ where: { userId: id } }),
         this.prisma.matchAnswer.deleteMany({ where: { userId: id } }),

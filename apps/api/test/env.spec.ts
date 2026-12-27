@@ -19,4 +19,8 @@ describe('environment rules', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production', LIVEKIT_API_SECRET: 'secret' })).toThrow(/OTP provider is not allowed/);
     expect(() => loadEnv({ ...base, NODE_ENV: 'staging', TEST_LOGIN_CODE: '482913', LIVEKIT_API_SECRET: 'secret' })).toThrow(/LIVEKIT_API_SECRET/);
   });
+  it('production refuses selfie checks that approve themselves', () => {
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production', TEST_SELFIE_REVIEW: 'true' })).toThrow(/TEST_SELFIE_REVIEW/);
+    expect(loadEnv(base).TEST_SELFIE_REVIEW).toBe(false);
+  });
 });

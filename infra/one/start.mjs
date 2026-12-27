@@ -75,7 +75,7 @@ const base = { PATH: env.PATH, HOME: '/tmp', TZ: 'UTC' };
 const appEnv = {
   ...base, ...secrets, NODE_ENV: 'staging', HOST: '127.0.0.1', PORT: '3000', LOG_LEVEL: env.LOG_LEVEL || 'warn',
   DATABASE_URL: `${db}?connection_limit=8`, DIRECT_DATABASE_URL: db, REDIS_URL: `redis://:${REDIS_PASSWORD}@127.0.0.1:6379/0`,
-  PHONE_ENC_ACTIVE_VERSION: '1', AUTH_PROVIDERS: 'otp', TEST_LOGIN_CODE: env.TEST_LOGIN_CODE,
+  PHONE_ENC_ACTIVE_VERSION: '1', AUTH_PROVIDERS: 'otp', TEST_LOGIN_CODE: env.TEST_LOGIN_CODE, TEST_SELFIE_REVIEW: 'true',
   STORAGE_DRIVER: 'local', LOCAL_STORAGE_DIR: `${DATA}/storage`, PUBLIC_API_URL: `https://${DOMAIN}`,
   LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_PUBLIC_URL: `wss://${DOMAIN}`, BOT_LIVEKIT_URL: 'ws://127.0.0.1:7880',
   RUN_WORKERS_IN_API: 'true', SEED_USERS: '40', SEED_PHOTOS_DIR: '/srv/seed-photos', NODE_OPTIONS: '--max-old-space-size=220',
