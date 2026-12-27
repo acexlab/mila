@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Button, Group, T } from '../../components/ui';
 import { CommonGround } from '../questions/CommonGround';
+import { VERIFIED_MEANS, VerifiedBadge } from '../photo-check/VerifiedBadge';
 import { intentLabel } from '../../lib/format';
 import { src } from '../../lib/img';
 import { brand, font, useTheme } from '../../theme';
@@ -23,9 +24,10 @@ export function ProfileSheet({ card, open, onClose, onLike, onPass, onReport }: 
       <View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <T style={{ fontFamily: font.display, fontSize: 30, lineHeight: 36 }}>{card.firstName}, {card.age}</T>
-          {card.verified ? <Icon name="verified" size={22} color={brand.blue} /> : null}
+          {card.verified ? <VerifiedBadge size={22} /> : null}
         </View>
         <T v="sub">{card.city} · {intentLabel(card.intent)}</T>
+        {card.verified ? <T v="foot" color={brand.blue}>{VERIFIED_MEANS}</T> : null}
       </View>
       {card.commonGround.length ? (
         <Group style={{ paddingVertical: 16, paddingHorizontal: 18, gap: 10 }}>

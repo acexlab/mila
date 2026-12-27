@@ -57,6 +57,16 @@ enum PhotoState {
   @@map("photo_state")
 }
 
+enum PhotoCheckState {
+  started
+  in_review
+  approved
+  rejected
+  expired
+  withdrawn
+  @@map("photo_check_state")
+}
+
 enum SwipeAction {
   like
   pass
@@ -195,6 +205,7 @@ model User {
   pushTokens      PushToken[]
   profile         Profile?
   photos          ProfilePhoto[]
+  photoChecks     PhotoCheck[]
   prompts         ProfilePrompt[]
   interests       UserInterest[]
   preferences     Preference?
@@ -355,6 +366,8 @@ model ProfilePhoto {
   moderationLabels Json?      @map("moderation_labels")
   reviewedBy       String?    @map("reviewed_by") @db.Uuid
   reviewedAt       DateTime?  @map("reviewed_at") @db.Timestamptz(6)
+  /// Set when a person compared this photo with the owner's selfie. The badge needs it on every approved photo.
+  verifiedAt       DateTime?  @map("verified_at") @db.Timestamptz(6)
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -362,6 +375,30 @@ model ProfilePhoto {
   // unique (user_id, position) is DEFERRABLE in SQL so reorders can swap positions.
   @@index([userId, state])
   @@map("profile_photos")
+}
+
+/// One selfie check. The row stays as the record; the selfie file is deleted once it is decided.
+/// SQL adds: one open check per user, a reason on every rejection.
+model PhotoCheck {
+  id             String          @id @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  pose           String          @db.VarChar(20)
+  state          PhotoCheckState @default(started)
+  /// The upload as it came from the phone. Deleted when it is submitted, and again after its link expires.
+  uploadKey      String?         @map("upload_key")
+  /// Re-encoded selfie without EXIF. Restricted: staff only, never another user.
+  selfieKey      String?         @map("selfie_key")
+  consentVersion String          @map("consent_version")
+  reason         String?         @db.VarChar(20)
+  reviewedBy     String?         @map("reviewed_by") @db.Uuid
+  submittedAt    DateTime?       @map("submitted_at") @db.Timestamptz(6)
+  decidedAt      DateTime?       @map("decided_at") @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([state, submittedAt])
+  @@map("photo_checks")
 }
 
 model PromptCatalog {

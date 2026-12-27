@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Icebreaker } from './match-questions';
+import type { PhotoCheckDto } from './photo-check';
 import {
   ConsentDoc, Gender, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
   SwipeAction,
@@ -198,6 +199,7 @@ export interface PublicProfileDto {
   age: number;
   city: string;
   intent: (typeof Intent)[number];
+  /** Every photo on this profile was compared with a selfie. */
   verified: boolean;
   photos: PhotoDto[];
   prompts: PromptAnswerDto[];
@@ -240,6 +242,7 @@ export interface MeDto {
     completedAt: string | null;
   };
   photos: OwnPhotoDto[];
+  photoCheck: PhotoCheckDto;
   prompts: PromptAnswerDto[];
   interests: InterestDto[];
   preferences: {

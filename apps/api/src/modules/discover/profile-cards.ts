@@ -2,16 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { ageFromBirthDate, commonGround, type PublicProfileDto } from '@mila/shared';
 import { PrismaService } from '../../infra/prisma.service';
 import { MatchAnswersService } from '../match-answers/match-answers.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 
 /** Builds PublicProfileDto explicitly. Never phone, birth date, exact location, or anyone's decisions. */
 @Injectable()
 export class ProfileCards {
-  constructor(private readonly prisma: PrismaService, private readonly photos: PhotoMapper, private readonly answers: MatchAnswersService) {}
+  constructor(private readonly prisma: PrismaService, private readonly photos: PhotoMapper, private readonly answers: MatchAnswersService, private readonly photoCheck: PhotoCheckService) {}
 
   async build(viewerId: string, userIds: string[]): Promise<PublicProfileDto[]> {
     if (!userIds.length) return [];
-    const [rows, mine, photos, answersOf] = await Promise.all([
+    const [rows, mine, photos, answersOf, verified] = await Promise.all([
       this.prisma.profile.findMany({
         where: { userId: { in: userIds } },
         include: {
@@ -22,6 +23,7 @@ export class ProfileCards {
       this.prisma.userInterest.findMany({ where: { userId: viewerId }, select: { interestId: true } }),
       this.photos.approvedFor(userIds),
       this.answers.publicProfiles([viewerId, ...userIds]),
+      this.photoCheck.verifiedAmong(userIds),
     ]);
     const myIds = new Set(mine.map((m) => m.interestId));
     const byId = new Map(rows.map((r) => [r.userId, r]));
@@ -34,7 +36,7 @@ export class ProfileCards {
         age: ageFromBirthDate(r.birthDate!.toISOString().slice(0, 10)),
         city: r.city?.name ?? '',
         intent: r.intent!,
-        verified: true,
+        verified: verified.has(r.userId),
         photos: photos.get(r.userId) ?? [],
         prompts: r.user.prompts.map((p) => ({ promptId: p.promptId, question: p.prompt.text, answer: p.answer })),
         interests: r.user.interests.map((i) => ({ id: i.interest.id, slug: i.interest.slug, label: i.interest.label })),

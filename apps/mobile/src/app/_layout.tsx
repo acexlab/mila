@@ -50,6 +50,7 @@ function Routes() {
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="match/[id]" options={{ animation: 'fade', presentation: 'transparentModal' }} />
           <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="photo-check" />
           <Stack.Screen name="live" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
       </Stack>

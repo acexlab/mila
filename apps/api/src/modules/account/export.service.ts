@@ -89,7 +89,7 @@ export class ExportService {
         profile: { include: { city: true } }, preferences: true, consents: true, sessions: true, ageChecks: true, dailyUsage: true, grievances: true,
         photos: { orderBy: { position: 'asc' } }, prompts: { include: { prompt: true }, orderBy: { position: 'asc' } },
         interests: { include: { interest: true } }, swipesMade: true, blocksMade: true, reportsMade: true,
-        matchAnswers: true, privateConsent: { include: { answers: true } },
+        photoChecks: { where: { submittedAt: { not: null } }, orderBy: { createdAt: 'asc' } }, matchAnswers: true, privateConsent: { include: { answers: true } },
       },
     });
     const mine = { OR: [{ userLo: userId }, { userHi: userId }] };
@@ -127,8 +127,14 @@ export class ExportService {
       },
       photos: await Promise.all(
         u.photos.map(async (p) => ({
-          position: p.position, state: p.state, uploadedAt: p.uploadedAt,
+          position: p.position, state: p.state, uploadedAt: p.uploadedAt, verifiedAt: p.verifiedAt,
           jpegBase64: p.displayKey ? ((await this.storage.get(p.displayKey))?.toString('base64') ?? null) : null,
+        })),
+      ),
+      photoChecks: await Promise.all(
+        u.photoChecks.map(async (x) => ({
+          pose: x.pose, result: x.state, reason: x.reason, consentVersion: x.consentVersion, sentAt: x.submittedAt, decidedAt: x.decidedAt,
+          selfieJpegBase64: x.selfieKey ? ((await this.storage.get(x.selfieKey))?.toString('base64') ?? null) : null,
         })),
       ),
       consents: u.consents.map((c) => ({ document: c.doc, version: c.version, acceptedAt: c.acceptedAt, withdrawnAt: c.withdrawnAt, ip: c.ip })),

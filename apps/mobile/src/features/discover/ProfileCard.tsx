@@ -6,6 +6,7 @@ import type { Card } from '../../api';
 import { Icon } from '../../components/Icon';
 import { Gradient, T } from '../../components/ui';
 import { CommonGround } from '../questions/CommonGround';
+import { VerifiedBadge } from '../photo-check/VerifiedBadge';
 import { intentLabel } from '../../lib/format';
 import { src } from '../../lib/img';
 import { brand, font, radius } from '../../theme';
@@ -57,7 +58,7 @@ export function ProfileCard({ card, x, top, onInfo }: { card: Card; x?: SharedVa
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T color="#fff" style={{ fontFamily: font.displayHeavy, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 }}>{card.firstName}</T>
           <T color="#fff" style={{ fontFamily: font.display, fontSize: 30, lineHeight: 40, opacity: 0.9 }}>{card.age}</T>
-          {card.verified ? <Icon name="verified" size={22} color={brand.blue} /> : null}
+          {card.verified ? <VerifiedBadge size={22} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon name="pin" size={14} color="rgba(255,255,255,0.85)" />

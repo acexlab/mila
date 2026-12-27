@@ -58,9 +58,9 @@ export default function Age() {
         <Group style={{ padding: 18, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <IconTile name="shield" bg={brand.blue} />
-            <T v="headline">Selfie verification</T>
+            <T v="headline">The blue check</T>
           </View>
-          <T v="sub">A 5-second video selfie will prove you're a real adult and earn the blue check. It arrives in a later beta update. No one else sees it.</T>
+          <T v="sub">It means someone at MILA compared a selfie with the profile photos. It is optional, and you can get yours after you join.</T>
         </Group>
         {check.error && !underage ? <T v="foot" color={brand.red}>{ApiError.message(check.error)}</T> : null}
       </ScrollView>
