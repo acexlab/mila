@@ -2,8 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Pu
 import type { StaffAccount } from '@prisma/client';
 import type { Request, Response } from 'express';
 import {
-  adminActionSchema, adminAppealSchema, adminConfigSchema, adminFindSchema, adminGrievanceSchema, adminLoginSchema, adminPhotoSchema, adminReasonSchema, adminResolveSchema, APP_CONFIG_DEFAULTS,
-  type AdminActionInput, type AdminLoginDto, type AdminLoginInput, type AdminResolveInput, type AdminSessionDto, type StaffRole,
+  adminActionSchema, adminAppealSchema, adminConfigSchema, adminFindSchema, adminGrievanceSchema, adminLoginSchema, adminPhotoSchema, adminReasonSchema, adminResolveSchema, adminSelfieSchema, APP_CONFIG_DEFAULTS, SELFIE_POSES,
+  type AdminActionInput, type AdminLoginDto, type AdminLoginInput, type AdminResolveInput, type AdminSelfieDto, type AdminSelfieInput, type AdminSessionDto, type StaffRole,
 } from '@mila/shared';
 import { z } from 'zod';
 import { AppError, notFound } from '../../common/errors';
@@ -14,6 +14,7 @@ import { AuditService } from '../../infra/audit.service';
 import { PhoneCryptoService } from '../../infra/phone-crypto.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { AccountService } from '../account/account.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { AdminQueries } from './admin-queries.service';
 import { ModerationService } from './moderation.service';
 import { AdminOnly, ConsoleRequestGuard, CurrentStaff, STAFF_COOKIE, StaffGuard, staffToken } from './staff.guard';
@@ -62,6 +63,7 @@ export class AdminController {
     private readonly phones: PhoneCryptoService,
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   @Get('session')
@@ -144,6 +146,22 @@ export class AdminController {
   @HttpCode(200)
   async photo(@CurrentStaff() s: StaffAccount, @id() photoId: string, @Body(zbody(adminPhotoSchema)) b: z.infer<typeof adminPhotoSchema>) {
     await this.mod.reviewPhoto(s.id, photoId, b.decision, b.reason);
+    return { ok: true };
+  }
+
+  @Get('selfies')
+  selfies() {
+    return this.q.selfies();
+  }
+  @Get('selfies/:id')
+  async selfie(@CurrentStaff() s: StaffAccount, @id() checkId: string): Promise<AdminSelfieDto> {
+    const check = await this.photoCheck.open(s.id, checkId); // records the look
+    return { ...check, pose: SELFIE_POSES[check.pose] };
+  }
+  @Post('selfies/:id')
+  @HttpCode(200)
+  async decideSelfie(@CurrentStaff() s: StaffAccount, @id() checkId: string, @Body(zbody(adminSelfieSchema)) b: AdminSelfieInput) {
+    await this.photoCheck.decide(s.id, checkId, b);
     return { ok: true };
   }
 

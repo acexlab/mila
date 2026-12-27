@@ -1,3 +1,5 @@
+import { PHOTO_CHECK_CONSENT_VERSION, SELFIE_POSES, type SelfiePose } from '@mila/shared';
+import sharp from 'sharp';
 import { newId } from '../src/common/ids';
 import { totpCode } from '../src/modules/admin/totp';
 import { ModerationService } from '../src/modules/admin/moderation.service';
@@ -188,6 +190,47 @@ describe('S04 admin console', () => {
     await ctx.http.post(`/v1/admin/photos/${photos[1]!.id}`).set(mod.auth).send({ decision: 'reject', reason: 'not a person' }).expect(200);
     expect((await ctx.prisma.profilePhoto.findMany({ orderBy: { position: 'asc' } })).map((p) => p.state)).toEqual(['approved', 'rejected']);
     await ctx.http.post(`/v1/admin/photos/${photos[1]!.id}`).set(mod.auth).send({ decision: 'approve' }).expect(409);
+  });
+
+  it('reviews selfies: records every look, and gives the badge only to the photos the reviewer saw', async () => {
+    const mod = await staff();
+    await ctx.prisma.appConfig.update({ where: { key: 'photo_check_enabled' }, data: { value: true } });
+    ctx.config.invalidate();
+    const selfie = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#C98' } }).jpeg().toBuffer();
+    const send = async () => {
+      const u = await makeUser(ctx);
+      const s = await ctx.http.post('/v1/me/photo-check/start').set(u.auth).send({ consentVersion: PHOTO_CHECK_CONSENT_VERSION }).expect(201);
+      const url = new URL(s.body.uploadUrl);
+      await ctx.http.put(url.pathname + url.search).set(s.body.headers).send(selfie).expect(200);
+      await ctx.http.post('/v1/me/photo-check/submit').set(u.auth).expect(202);
+      return { ...u, pose: s.body.pose as SelfiePose };
+    };
+    const check = async (u: { auth: { Authorization: string } }) => (await ctx.http.get('/v1/me').set(u.auth).expect(200)).body.photoCheck;
+    const [good, bad] = [await send(), await send()];
+
+    await ctx.http.get('/v1/admin/selfies').set(good.auth).expect(401);
+    expect((await ctx.http.get('/v1/admin/overview').set(mod.auth).expect(200)).body.selfies).toBe(2);
+    const q = await ctx.http.get('/v1/admin/selfies').set(mod.auth).expect(200);
+    expect(q.body.items.map((x: { userId: string }) => x.userId)).toEqual([good.userId, bad.userId]);
+    expect(JSON.stringify(q.body)).not.toContain('http'); // the list shows no faces, so nobody looks without a record
+    const [one, two] = q.body.items as { id: string }[];
+
+    const open = await ctx.http.get(`/v1/admin/selfies/${one!.id}`).set(mod.auth).expect(200);
+    expect(open.body).toMatchObject({ userId: good.userId, pose: SELFIE_POSES[good.pose], rejectedBefore: 0, selfieUrl: expect.stringMatching(/^http/) });
+    expect(open.body.photos).toHaveLength(2);
+    expect(await ctx.prisma.auditEvent.count({ where: { action: 'admin.selfie_viewed', actorId: mod.id, targetId: one!.id } })).toBe(1);
+
+    const decide = (id: string, body: object) => ctx.http.post(`/v1/admin/selfies/${id}`).set(mod.auth).send(body);
+    await decide(one!.id, { decision: 'approve' }).expect(400);
+    await decide(one!.id, { decision: 'approve', photoIds: [] }).expect(400);
+    await decide(two!.id, { decision: 'reject', reason: 'ugly' }).expect(400);
+    await decide(one!.id, { decision: 'approve', photoIds: open.body.photos.map((p: { id: string }) => p.id) }).expect(200);
+    await decide(two!.id, { decision: 'reject', reason: 'not_same_person' }).expect(200);
+    await decide(one!.id, { decision: 'reject', reason: 'pose' }).expect(409);
+    expect((await check(good)).status).toBe('verified');
+    expect(await check(bad)).toMatchObject({ status: 'rejected', reason: 'not_same_person' });
+    await ctx.http.get(`/v1/admin/selfies/${one!.id}`).set(mod.auth).expect(404);
+    expect((await ctx.http.get('/v1/admin/selfies').set(mod.auth).expect(200)).body.items).toEqual([]);
   });
 
   it('answers complaints, and the person reads the answer in the app', async () => {

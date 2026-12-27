@@ -1,4 +1,4 @@
-import { PRIVATE_ANSWERS_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
+import { PHOTO_CHECK_CONSENT_VERSION, PRIVATE_ANSWERS_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
 import { confirmSms, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
@@ -22,6 +22,11 @@ const signInWithProof = () =>
     await forgetSms();
     return pair;
   })().finally(() => (trading = null)));
+
+async function put(to: { uploadUrl: string; headers: Record<string, string> }, body: Blob) {
+  const r = await fetch(to.uploadUrl, { method: 'PUT', headers: to.headers, body });
+  if (!r.ok) throw new ApiError(r.status, 'DEPENDENCY_DOWN', 'Upload failed. Try again.', true, 'upload');
+}
 
 export const httpBackend: Backend = {
   async startOtp(phone) {
@@ -69,15 +74,19 @@ export const httpBackend: Backend = {
     await api('/v1/me/consents', { method: 'POST', body: { consents: Object.entries(v).map(([doc, version]) => ({ doc, version })) } });
   },
   async uploadPhoto(uri, position) {
-    const file = await fetch(uri);
-    const blob = await file.blob();
+    const blob = await (await fetch(uri)).blob();
     const up = await api<{ photoId: string; uploadUrl: string; headers: Record<string, string> }>('/v1/me/photos/upload-url', {
       method: 'POST', body: { contentType: 'image/jpeg', sizeBytes: blob.size, position },
     });
-    const put = await fetch(up.uploadUrl, { method: 'PUT', headers: up.headers, body: blob });
-    if (!put.ok) throw new ApiError(put.status, 'DEPENDENCY_DOWN', 'Upload failed. Try again.', true, 'upload');
+    await put(up, blob);
     await api(`/v1/me/photos/${up.photoId}/complete`, { method: 'POST' });
   },
+  startPhotoCheck: () => api('/v1/me/photo-check/start', { method: 'POST', body: { consentVersion: PHOTO_CHECK_CONSENT_VERSION } }),
+  async sendSelfie(check, uri) {
+    await put(check, await (await fetch(uri)).blob());
+    await api('/v1/me/photo-check/submit', { method: 'POST' });
+  },
+  deletePhotoCheck: async () => void (await api('/v1/me/photo-check', { method: 'DELETE' })),
   candidates: (cursor) => api(`/v1/discover/candidates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
   swipe: (targetId, action, key) => api('/v1/discover/swipes', { method: 'POST', body: { targetId, action }, idempotencyKey: key }),
   undo: () => api('/v1/discover/undo', { method: 'POST' }),

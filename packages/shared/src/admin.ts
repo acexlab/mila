@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ModAction, UserRole } from './enums';
+import { SELFIE_REJECT_REASONS } from './photo-check';
 import { phoneE164 } from './schemas';
 
 // Requests and answers of the admin console (S04). The API builds every answer explicitly.
@@ -34,6 +35,11 @@ export const adminFindSchema = z.object({ phone: phoneE164 });
 export const adminPhotoSchema = z
   .object({ decision: z.enum(['approve', 'reject']), reason: reason.optional() })
   .refine((r) => r.decision === 'approve' || r.reason, { message: 'Give a reason' });
+export const adminSelfieSchema = z.discriminatedUnion('decision', [
+  /** Exactly the photos the reviewer saw. One added in the meantime stays unchecked. */
+  z.object({ decision: z.literal('approve'), photoIds: z.array(z.uuid()).min(1).max(20) }),
+  z.object({ decision: z.literal('reject'), reason: z.enum(SELFIE_REJECT_REASONS) }),
+]);
 export const adminAppealSchema = z.object({ decision: z.enum(['upheld', 'overturned']), reason });
 export const adminGrievanceSchema = z.object({ response: z.string().trim().min(10).max(2000) });
 export const adminConfigSchema = z.object({ value: z.union([z.boolean(), z.number()]) });
@@ -41,6 +47,7 @@ export const adminConfigSchema = z.object({ value: z.union([z.boolean(), z.numbe
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type AdminActionInput = z.infer<typeof adminActionSchema>;
 export type AdminResolveInput = z.infer<typeof adminResolveSchema>;
+export type AdminSelfieInput = z.infer<typeof adminSelfieSchema>;
 
 export type StaffRole = Exclude<UserRole, 'user'>;
 export interface AdminSessionDto {
@@ -52,6 +59,7 @@ export interface AdminOverviewDto {
   reports: number;
   urgentReports: number;
   photos: number;
+  selfies: number;
   appeals: number;
   grievances: number;
   overdueGrievances: number;
@@ -100,6 +108,22 @@ export interface AdminPhotoRow {
   firstName: string | null;
   url: string | null;
   uploadedAt: string | null;
+}
+export interface AdminSelfieRow {
+  id: string;
+  userId: string;
+  firstName: string | null;
+  submittedAt: string;
+}
+export interface AdminSelfieDto {
+  id: string;
+  userId: string;
+  /** What we asked them to do. */
+  pose: { emoji: string; title: string; how: string };
+  submittedAt: string;
+  rejectedBefore: number;
+  selfieUrl: string;
+  photos: { id: string; url: string }[];
 }
 export interface AdminAppealRow {
   id: string;

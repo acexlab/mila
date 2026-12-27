@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   ageFromBirthDate, APP_CONFIG_DEFAULTS,
-  type AdminAppealRow, type AdminAuditRow, type AdminConfigRow, type AdminGrievanceRow, type AdminOverviewDto, type AdminPage, type AdminPhotoRow, type AdminReportDto, type AdminReportRow, type AdminUserDto,
+  type AdminAppealRow, type AdminAuditRow, type AdminConfigRow, type AdminGrievanceRow, type AdminOverviewDto, type AdminPage, type AdminPhotoRow, type AdminReportDto, type AdminReportRow, type AdminSelfieRow, type AdminUserDto,
 } from '@mila/shared';
 import { notFound } from '../../common/errors';
 import { PrismaService } from '../../infra/prisma.service';
 import { StorageService } from '../../infra/storage.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 
 const PAGE = 50;
 const OPEN = ['open', 'in_review'] as const;
@@ -14,20 +15,21 @@ const OPEN = ['open', 'in_review'] as const;
 /** Everything the console reads. No answer here contains a phone number or a birth date. */
 @Injectable()
 export class AdminQueries {
-  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService, private readonly photoCheck: PhotoCheckService) {}
 
   async overview(): Promise<AdminOverviewDto> {
     const open = { status: { in: [...OPEN] } };
     const waiting = { status: { not: 'resolved' } };
-    const [reports, urgentReports, photos, appeals, grievances, overdueGrievances] = await Promise.all([
+    const [reports, urgentReports, photos, selfies, appeals, grievances, overdueGrievances] = await Promise.all([
       this.prisma.report.count({ where: open }),
       this.prisma.report.count({ where: { ...open, priority: { lte: 2 } } }),
       this.prisma.profilePhoto.count({ where: { state: 'pending', displayKey: { not: null } } }),
+      this.prisma.photoCheck.count({ where: { state: 'in_review' } }),
       this.prisma.appeal.count({ where: { status: 'open' } }),
       this.prisma.grievance.count({ where: waiting }),
       this.prisma.grievance.count({ where: { ...waiting, dueAt: { lt: new Date() } } }),
     ]);
-    return { reports, urgentReports, photos, appeals, grievances, overdueGrievances };
+    return { reports, urgentReports, photos, selfies, appeals, grievances, overdueGrievances };
   }
 
   private async names(ids: string[]) {
@@ -113,6 +115,13 @@ export class AdminQueries {
       items: await Promise.all(rows.map(async (r) => ({ id: r.id, userId: r.userId, firstName: name(r.userId), url: await this.storage.signedGetUrl(r.displayKey!), uploadedAt: r.uploadedAt?.toISOString() ?? null }))),
       nextCursor: null,
     };
+  }
+
+  /** No pictures here: a selfie is only shown by opening it, which is recorded. */
+  async selfies(): Promise<AdminPage<AdminSelfieRow>> {
+    const rows = await this.photoCheck.queue(PAGE);
+    const name = await this.names(rows.map((r) => r.userId));
+    return { items: rows.map((r) => ({ ...r, firstName: name(r.userId) })), nextCursor: null };
   }
 
   async appeals(): Promise<AdminPage<AdminAppealRow>> {

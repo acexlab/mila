@@ -10,6 +10,7 @@ import { AuditService } from '../../infra/audit.service';
 import { PhoneCryptoService } from '../../infra/phone-crypto.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { UsageService } from '../../infra/usage.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 import { CompletionService } from './completion.service';
 import { noticeFor } from '../safety/restrictions';
@@ -25,6 +26,7 @@ export class ProfilesService {
     private readonly photos: PhotoMapper,
     private readonly completion: CompletionService,
     private readonly audit: AuditService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   /** Owner view. The only response that contains the phone number. */
@@ -60,6 +62,7 @@ export class ProfilesService {
         completedAt: p?.completedAt?.toISOString() ?? null,
       },
       photos: await this.photos.own(userId),
+      photoCheck: await this.photoCheck.status(userId),
       prompts: u.prompts.map((x) => ({ promptId: x.promptId, question: x.prompt.text, answer: x.answer })),
       interests: u.interests.map((x) => ({ id: x.interest.id, slug: x.interest.slug, label: x.interest.label })),
       preferences: u.preferences

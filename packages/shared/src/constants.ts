@@ -23,5 +23,7 @@ export const APP_CONFIG_DEFAULTS = {
   login_enabled: true,
   /** Every SMS costs money. Test numbers don't count. */
   sms_per_day: 100,
+  /** Off until staff can review selfies, so no face photo is collected that nobody looks at. */
+  photo_check_enabled: false,
 } as const;
 export type AppConfigKey = keyof typeof APP_CONFIG_DEFAULTS;

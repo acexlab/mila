@@ -8,6 +8,7 @@ import { Login } from './Login';
 import { AppealsPage, GrievancesPage, PhotosPage } from './Queues';
 import { ReportPage, ReportsPage } from './Reports';
 import { Link } from './ui';
+import { SelfiePage, SelfiesPage } from './Selfies';
 import { FindPage, UserPage } from './User';
 import './style.css';
 
@@ -30,7 +31,7 @@ function useRoute() {
 function Nav({ me, route, onOut }: { me: AdminSessionDto; route: string; onOut: () => void }) {
   const o = useQuery({ queryKey: ['overview'], queryFn: () => api<AdminOverviewDto>('overview'), refetchInterval: 30_000 }).data;
   const items: [string, string, number?, boolean?][] = [
-    ['reports', 'Reports', o?.reports, !!o?.urgentReports], ['photos', 'Photos', o?.photos], ['appeals', 'Appeals', o?.appeals], ['grievances', 'Complaints', o?.grievances, !!o?.overdueGrievances],
+    ['reports', 'Reports', o?.reports, !!o?.urgentReports], ['photos', 'Photos', o?.photos], ['selfies', 'Selfies', o?.selfies], ['appeals', 'Appeals', o?.appeals], ['grievances', 'Complaints', o?.grievances, !!o?.overdueGrievances],
     ...(me.role === 'admin' ? ([['find', 'Find a person'], ['settings', 'Settings'], ['audit', 'Audit log']] as [string, string][]) : []),
   ];
   return (
@@ -47,6 +48,7 @@ function Screen({ me, route }: { me: AdminSessionDto; route: string }) {
   if (page === 'reports') return id && id !== 'closed' ? <ReportPage key={id} id={id} /> : <ReportsPage closed={id === 'closed'} />;
   if (page === 'users' && id) return <UserPage key={id} id={id} role={me.role} />;
   if (page === 'photos') return <PhotosPage />;
+  if (page === 'selfies') return id ? <SelfiePage key={id} id={id} /> : <SelfiesPage />;
   if (page === 'appeals') return <AppealsPage />;
   if (page === 'grievances') return <GrievancesPage />;
   if (me.role === 'admin') {

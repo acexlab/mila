@@ -172,6 +172,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Your profile: first name, gender, city, what you are looking for, photos, answers to prompts and interests.",
               "Your matching answers: what you tell us about your personality and the kind of relationship you want, and which answers matter most to you. We use them to choose and order the people you meet, and to suggest things to talk about.",
               "Only if you agree to it separately: your answers about faith, children, smoking and drinking. We use them only for matching and never show them to anyone. You can delete them at any time under You, then Private answers, and MILA works without them. We keep a record that you agreed or withdrew, without the answers.",
+              "Only if you ask for the blue check and agree to it separately: a selfie in a pose we choose. Our staff compare it with your profile photos by eye. We use no face recognition, and we send it to no other company for checking. MILA works without it.",
               "Your preferences: the genders, ages, cities and intentions you want to see. These can suggest your sexual orientation, so we use them only to choose whom to show you, and never show them to anyone.",
               "What you do in MILA: likes and passes, matches, messages, random chat lines, your choices after a call or chat, blocks and reports.",
               "Technical data: device type, sign-in times, IP address, and a code that lets us send notifications to your phone."
@@ -213,6 +214,8 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
             "list": [
               "Other members see your first name, age, city, intention, photos, prompts and interests. In audio match and random chat they see only a blurred photo until you match.",
               "When you and another member gave the same matching answer, both of you can see that you share it, in Discover, in calls and chats, and after you match. Nobody sees your other answers.",
+              "If you have the blue check, other members see only the check, never your selfie. It means your photos matched a selfie, not that we checked your age or identity.",
+              "Our staff see your selfie when they check it, and each time is logged.",
               "People you match with see the messages you send them.",
               "Our moderators see reported profiles and chat lines when they review a report. Only a few administrators can see a phone number, and each time is logged.",
               "Companies that run parts of the service for us: Oracle (servers), Supabase (database), Cloudflare (network and photo storage) and Google Firebase (sign-in codes and notifications). Google also keeps phone numbers used for sign-in codes to prevent spam and abuse. In a browser, Google's reCAPTCHA checks that you are a person before a code is sent, and collects technical data about your device to do so. They may use the data only to provide that service.",
@@ -230,6 +233,8 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
           {
             "list": [
               "Random chat lines: 30 days after the chat, or longer if the chat was reported.",
+              "Selfies for the blue check: we delete them right after the decision, and within 7 days at most.",
+              "The result and date of a selfie check: until you remove it or delete your account.",
               "Passes in Discover: 30 days.",
               "Matches and messages: until your account is deleted.",
               "Sign-in codes: 24 hours.",
@@ -238,7 +243,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
             ]
           },
           {
-            "p": "When you delete your account, your profile disappears at once. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties."
+            "p": "When you delete your account, your profile disappears at once, and any selfie is deleted. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties."
           }
         ]
       },
@@ -250,6 +255,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "See and take your data: You, then Download my data.",
               "Correct it: You, then Edit.",
               "Delete it: You, then Delete Account. If you no longer have the app, use the account deletion page on our website.",
+              "Remove your selfie check: You, then Remove My Photo Check. This deletes the selfie if we still have it, the blue check and the records of your checks. Our security log still shows that a check took place.",
               "Withdraw consent: this is as easy as giving it. MILA can't work without this data, so withdrawing means your account is deleted.",
               "Complain: write to our grievance officer.",
               "Name someone to use these rights for you if you die or can't act for yourself: write to our grievance officer."

@@ -132,6 +132,11 @@ async function main() {
     fakes.push(await makeUser(i + 2, phone, { name, gender: woman ? 'woman' : 'man', show: i % 6 >= 4 ? ['man', 'woman', 'non_binary'] : woman ? ['man'] : ['woman'], age: 21 + Math.floor(rand() * 14) }));
     if ((i + 1) % 25 === 0) console.warn(`  ${i + 1}/${total} users`);
   }
+  // Test reviews are on, so testers can try the photo check. Two in three fake people carry the badge, to show both.
+  if (process.env.TEST_SELFIE_REVIEW === 'true') {
+    await prisma.appConfig.update({ where: { key: 'photo_check_enabled' }, data: { value: true } });
+    await prisma.profilePhoto.updateMany({ where: { userId: { in: fakes.filter((_, i) => i % 3 !== 2) }, state: 'approved' }, data: { verifiedAt: new Date() } });
+  }
   // 30 women already liked Nikhil, so the demo gets matches quickly.
   const likers = fakes.filter((_, i) => i % 2 === 0).slice(0, 30);
   for (const actorId of likers) {

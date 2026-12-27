@@ -1,8 +1,8 @@
 import type {
-  GrievanceDto, LegalContact, LegalDoc, LegalDocument, LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair,
+  GrievanceDto, LegalContact, LegalDoc, LegalDocument, LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PhotoCheckStartDto, PublicProfileDto, TokenPair,
 } from '@mila/shared';
 
-export type { LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
+export type { PhotoCheckStartDto, LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
 export type Mode = 'audio' | 'chat';
 /** Photo source: a URL from the API, or a bundled image in mock mode. */
 export type Img = string | number;
@@ -67,6 +67,11 @@ export interface Backend {
   savePreferences(p: { showGenders?: string[]; ageMin?: number; ageMax?: number; intents?: string[]; cityIds?: number[] }): Promise<void>;
   acceptConsents(): Promise<void>;
   uploadPhoto(uri: string, position: number): Promise<void>;
+  /** Records the consent the person just gave and picks the pose. */
+  startPhotoCheck(): Promise<PhotoCheckStartDto>;
+  sendSelfie(check: PhotoCheckStartDto, uri: string): Promise<void>;
+  /** Withdraws the consent: deletes the selfie and the badge. */
+  deletePhotoCheck(): Promise<void>;
   candidates(cursor?: string | null): Promise<{ profiles: Card[]; nextCursor: string | null; limits: LimitsDto }>;
   swipe(targetId: string, action: 'like' | 'pass', idempotencyKey: string): Promise<{ matched: boolean; matchId: string | null; remaining: number }>;
   undo(): Promise<{ undoneTargetId: string }>;

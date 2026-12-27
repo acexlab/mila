@@ -68,6 +68,10 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
 .card { background: var(--card); border-radius: .75rem; padding: 1rem; display: grid; gap: .5rem; align-content: start; }
 .card img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: .5rem; }
+.compare { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.compare figure { margin: 0; }
+.compare img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: var(--fill); border-radius: .5rem; display: block; }
+.compare figcaption { margin-top: .3rem; color: var(--muted); font-size: .875rem; }
 dl { margin: .5rem 0; }
 dl div { padding: .35rem 0; }
 dt { color: var(--muted); font-size: .875rem; }

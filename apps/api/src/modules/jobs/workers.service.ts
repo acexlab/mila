@@ -7,6 +7,7 @@ import { ModerationService } from '../admin/moderation.service';
 import { ExportService } from '../account/export.service';
 import { LiveSessionsService } from '../live/live-sessions.service';
 import { MatcherService } from '../live/matcher.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { PHOTO_QUEUE } from '../photos/photo-jobs';
 import { PhotoProcessor } from '../photos/photo-processor';
 import { RetentionService } from './retention.service';
@@ -32,6 +33,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly redis: RedisService,
     private readonly exports: ExportService,
     private readonly moderation: ModerationService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   /** Set by worker.ts; in the API only when RUN_WORKERS_IN_API is on. Never in tests. */
@@ -47,6 +49,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     this.every('live-timers', 1000, () => this.sessions.sweep());
     this.every('exports', 5000, () => this.exports.processPending());
     this.every('restrictions', 60_000, () => this.moderation.liftExpired());
+    if (this.env.TEST_SELFIE_REVIEW) this.every('test-selfie-review', 2000, () => this.photoCheck.approveForTesting());
     this.every('retention', 6 * 3600_000, () => this.retention.runAll());
     this.photoWorker = new Worker(PHOTO_QUEUE, async (job) => this.photos.process(String(job.data.photoId)), {
       connection: this.redis.bullConnection(),

@@ -43,4 +43,8 @@ const firebaseConfig = {
     expect(() => loadEnv({ ...on, NODE_ENV: 'staging' })).toThrow(/EMULATOR/);
     expect(() => loadEnv({ ...base, FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099', NODE_ENV: 'production' })).toThrow(/EMULATOR/);
   });
+  it('production refuses selfie checks that approve themselves', () => {
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production', TEST_SELFIE_REVIEW: 'true' })).toThrow(/TEST_SELFIE_REVIEW/);
+    expect(loadEnv(base).TEST_SELFIE_REVIEW).toBe(false);
+  });
 });

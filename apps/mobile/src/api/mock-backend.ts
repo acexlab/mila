@@ -1,6 +1,6 @@
 /* Offline sample data (EXPO_PUBLIC_MOCK=1) so screens can be built without the API.
    Mirrors the prototype's people and flows. The server stays the authority in real mode. */
-import { affinity, ageFromBirthDate, commonGround, icebreakers, LEGAL_DOCS, LEGAL_VERSIONS, MIN_MATCH_ANSWERS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
+import { affinity, ageFromBirthDate, commonGround, icebreakers, LEGAL_DOCS, LEGAL_VERSIONS, MIN_MATCH_ANSWERS, SELFIE_POSE_IDS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
 import type { Backend, Card, ChatLine, LiveCurrent, LiveSession, Match, Mode } from './types';
 import { ApiError } from './errors';
 
@@ -34,6 +34,8 @@ const PEOPLE: P[] = [
   { id: 'meera', name: 'Meera', age: 24, city: 'Kozhikode', intent: 'figuring_it_out', tags: ['Poetry', 'Music', 'Street food'], prompts: [['The way to win me over', 'Send me a song and tell me why it reminds you of me.'], ['Currently learning', 'Kalaripayattu, badly.']],
     answers: { sunday: 'project', recharge: 'alone', texting: 'daily', care: 'words remember', after_fight: 'space', family: 'decided', beginning: 'friends', laugh: 'stories', language: 'english', late_talk: 'plans', payday: 'save', future: 'abroad', first_plan: 'do', music: 'indie', food: 'sweet', mind: 'book' } },
 ];
+/** Two people without the badge, so the demo shows both. */
+const UNVERIFIED = new Set(['meera', 'rahul']);
 const now = () => new Date().toISOString();
 const CITIES = ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur'];
 const PROMPTS = ['A perfect Sunday', 'I get way too excited about', 'My most unpopular opinion', 'Green flag'];
@@ -75,7 +77,7 @@ const missing = () => {
   return m;
 };
 const toCard = (p: P): Card => ({
-  userId: uid(p.id), firstName: p.name, age: p.age, city: p.city, intent: p.intent, verified: true,
+  userId: uid(p.id), firstName: p.name, age: p.age, city: p.city, intent: p.intent, verified: !UNVERIFIED.has(p.id),
   photos: [{ id: `${p.id}-1`, url: MOCK_PHOTOS[p.id] }],
   prompts: p.prompts.map(([question, answer], i) => ({ promptId: i + 1, question, answer })),
   interests: p.tags.map(byLabel),
@@ -94,6 +96,7 @@ const id = () => `mock-${Date.now()}-${seq++}`;
 const state = {
   swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null, firstPick: null as string | null,
   photos: [] as MeDto['photos'],
+  photoCheck: 'none' as MeDto['photoCheck']['status'], checkSentAt: 0,
   matches: [] as (Match & { msgs: MessageDto[] })[],
   queue: null as null | { mode: Mode; joinedAt: number; with: string },
   session: null as null | (LiveSession & { lines: ChatLine[] }),
@@ -139,7 +142,7 @@ export const mockBackend: Backend = {
     if (demo.signUp) {
       mine = nobody();
       state.feed = PEOPLE.map((p) => p.id);
-      Object.assign(state, { swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, photos: [], matches: [], lastSwipe: null, firstPick: null });
+      Object.assign(state, { swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, photos: [], photoCheck: 'none', matches: [], lastSwipe: null, firstPick: null });
     }
     return { accessToken: 'mock', refreshToken: 'mock', accessExpiresAt: now(), isNewUser: demo.signUp };
   },
@@ -147,9 +150,10 @@ export const mockBackend: Backend = {
   restore: async () => process.env.EXPO_PUBLIC_MOCK_AUTOLOGIN === '1',
   logout: async () => undefined,
   async me(): Promise<MeDto> {
+    if (state.photoCheck === 'in_review' && Date.now() - state.checkSentAt > 6000) state.photoCheck = 'verified';
     return {
       userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: mine.ageCheck, profile: { ...mine.profile },
-      photos: state.photos, prompts: mine.prompts, interests: mine.interests, preferences: mine.preferences && { ...mine.preferences, paused: state.paused },
+      photos: state.photos, photoCheck: { enabled: true, status: state.photoCheck, reason: null }, prompts: mine.prompts, interests: mine.interests, preferences: mine.preferences && { ...mine.preferences, paused: state.paused },
       consentsCurrent: mine.consents, missing: missing(), notice: null, limits: limits(),
     };
   },
@@ -190,6 +194,20 @@ export const mockBackend: Backend = {
   async uploadPhoto(uri, position) {
     await wait(400);
     state.photos = [...state.photos.filter((p) => p.position !== position), { id: id(), position, state: 'approved' as const, url: uri, thumbUrl: uri }];
+    if (state.photoCheck === 'verified') state.photoCheck = 'photos_changed'; // like the server
+  },
+  async startPhotoCheck() {
+    await wait(250);
+    return { pose: SELFIE_POSE_IDS[Math.floor(Math.random() * SELFIE_POSE_IDS.length)]!, uploadUrl: '', headers: {}, expiresAt: new Date(Date.now() + 600_000).toISOString() };
+  },
+  /** The demo never sends the selfie anywhere. */
+  async sendSelfie() {
+    await wait(600);
+    Object.assign(state, { photoCheck: 'in_review', checkSentAt: Date.now() });
+  },
+  async deletePhotoCheck() {
+    await wait(150);
+    state.photoCheck = 'none';
   },
   async candidates() {
     await wait(250);

@@ -9,6 +9,7 @@ const LABELS: Record<string, [label: string, hint: string]> = {
   discover_enabled: ['Discover', 'Off: nobody can swipe.'],
   live_audio_enabled: ['Audio match', 'Off: nobody can join. Calls in progress finish.'],
   live_chat_enabled: ['Random chat', 'Off: nobody can join. Chats in progress finish.'],
+  photo_check_enabled: ['Selfie checks', 'On: people can send a selfie to earn the blue check. Someone must look at Selfies every day, because we promise to delete each one within 7 days. Off: nobody is asked.'],
   sms_per_day: ['Sign-in SMS a day', 'For everyone together. Each one costs money.'],
   swipes_per_day: ['Swipes a day', 'Per person'],
   audio_per_day: ['Audio matches a day', 'Per person'],
@@ -48,7 +49,7 @@ export function SettingsPage() {
   const switches = q.data.filter((c) => typeof c.value === 'boolean');
   return (
     <Page title="Settings">
-      <h2>Emergency switches</h2>
+      <h2>On and off</h2>
       <ul className="settings">{switches.map((c) => <Setting key={c.key} c={c} />)}</ul>
       <h2>Limits and times</h2>
       <ul className="settings">{q.data.filter((c) => !switches.includes(c)).map((c) => <Setting key={c.key} c={c} />)}</ul>
