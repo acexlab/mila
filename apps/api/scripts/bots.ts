@@ -8,6 +8,7 @@
  */
 import { ageFromBirthDate } from '@mila/shared';
 import { parseArgs } from 'node:util';
+import { pair } from '../src/common/ids';
 import { compatible, fromHash, pairScore, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
 import { likeBack, replyInMatches } from './bot-social';
 import { LiveBot } from './live-bot';
@@ -149,8 +150,18 @@ async function main() {
         const fits = bots
           .filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket, at))
           .sort((a, b) => pairScore(person, { ...b.ticket, joinedAt: at }, at) - pairScore(person, { ...a.ticket, joinedAt: at }, at));
-        const bot = fits.find((b) => !met.has(b.id)) ?? fits[0];
+        // The matcher never pairs people who are matched, so take someone new while there is one.
+        const matched = new Set((await t.prisma.match.findMany({
+          where: { status: 'active', OR: [{ userLo: person.userId }, { userHi: person.userId }] }, select: { userLo: true, userHi: true },
+        })).map((m) => (m.userLo === person.userId ? m.userHi : m.userLo)));
+        const fresh = fits.filter((b) => !matched.has(b.id));
+        const bot = fresh.find((b) => !met.has(b.id)) ?? fresh[0] ?? fits[0];
         if (!bot) continue;
+        // Matched with every bot that fits: end one of those matches, so a tester can always make another call.
+        if (matched.has(bot.id)) {
+          const [userLo, userHi] = pair(person.userId, bot.id);
+          await t.prisma.match.updateMany({ where: { userLo, userHi, status: 'active' }, data: { status: 'unmatched', endedAt: new Date() } });
+        }
         // Few bots, many test calls: forget the 24 h "just met" rule between this bot and this tester.
         await t.redis.client.multi().srem(recentKey(person.userId), bot.id).srem(recentKey(bot.id), person.userId).exec();
         sentAt.set(person.userId, Date.now());

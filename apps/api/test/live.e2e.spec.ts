@@ -101,6 +101,55 @@ describe('L01 queue + matcher, L02 decisions, L03 audio, L04 random chat, L05 sa
     expect(dto.body.revealedPhotoUrl).toContain('thumb.jpg');
   });
 
+  /** The same two people match somewhere else (Discover), before or during a Live session. */
+  const matchElsewhere = (a: string, b: string) =>
+    ctx.prisma.match.create({ data: { id: newId(), userLo: a < b ? a : b, userHi: a < b ? b : a, source: 'swipe', status: 'active' } });
+
+  it('people who are already matched are not paired again in either mode, until they unmatch', async () => {
+    const a = await man();
+    const b = await woman();
+    const m = await matchElsewhere(a.userId, b.userId);
+    for (const mode of ['chat', 'audio'] as const) {
+      await join(a, mode).expect(200);
+      await join(b, mode).expect(200);
+      expect(await matcher.tick(mode, 1)).toBe(0);
+    }
+    const c = await woman(); // someone new still gets paired
+    await join(c, 'audio').expect(200);
+    expect(await matcher.tick('audio', 1)).toBe(1);
+    expect((await ctx.prisma.liveParticipant.findMany({ where: { isActive: true } })).map((p) => p.userId).sort()).toEqual([a.userId, c.userId].sort());
+    await sessions.end((await ctx.prisma.liveSession.findFirstOrThrow()).id, 'left', a.userId);
+    await ctx.prisma.match.update({ where: { id: m.id }, data: { status: 'unmatched', endedAt: new Date() } });
+    await join(a, 'chat').expect(200);
+    await join(b, 'chat').expect(200);
+    expect(await matcher.tick('chat', 1)).toBe(1);
+  });
+
+  it('two people who match on Discover during a random chat still reach the match when both tap Like', async () => {
+    const { a, b, sessionId } = await pairChat();
+    const m = await matchElsewhere(a.userId, b.userId);
+    const see = async (u: typeof a) => (await ctx.http.get(`/v1/live/sessions/${sessionId}`).set(u.auth).expect(200)).body;
+    await ctx.http.post(`/v1/live/sessions/${sessionId}/like`).set(a.auth).expect(200);
+    expect(await see(b)).toMatchObject({ state: 'active', matchId: null }); // one Like reveals nothing
+    const r = await ctx.http.post(`/v1/live/sessions/${sessionId}/like`).set(b.auth).expect(200);
+    expect(r.body).toMatchObject({ matched: true, matchId: m.id });
+    for (const u of [a, b]) expect(await see(u)).toMatchObject({ state: 'decided', matchId: m.id, revealedPhotoUrl: expect.stringContaining('thumb.jpg') });
+    expect(await ctx.prisma.match.count()).toBe(1);
+  });
+
+  it('after a Live session, an older match shows only when both said yes', async () => {
+    for (const answer of ['continue', 'pass'] as const) {
+      const { a, b, sessionId } = await pairChat();
+      const m = await matchElsewhere(a.userId, b.userId);
+      await sessions.end(sessionId, 'completed', null);
+      await ctx.http.post(`/v1/live/sessions/${sessionId}/decision`).set(a.auth).send({ decision: 'continue' }).expect(200);
+      await ctx.http.post(`/v1/live/sessions/${sessionId}/decision`).set(b.auth).send({ decision: answer }).expect(200);
+      const dto = (await ctx.http.get(`/v1/live/sessions/${sessionId}`).set(a.auth).expect(200)).body;
+      expect(dto).toMatchObject({ state: 'decided', matchId: answer === 'continue' ? m.id : null });
+      expect('revealedPhotoUrl' in dto).toBe(answer === 'continue');
+    }
+  });
+
   it('audio: connecting → both joined via signed webhook → active; quota only on start; decisions → one match', async () => {
     const a = await man();
     const b = await woman();
