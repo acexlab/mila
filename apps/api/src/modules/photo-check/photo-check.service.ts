@@ -8,18 +8,20 @@ import {
 } from '@mila/shared';
 import { AppError, notFound } from '../../common/errors';
 import { newId } from '../../common/ids';
+import { Slots } from '../../common/slots';
 import { AppConfigService } from '../../infra/app-config.service';
 import { AuditService } from '../../infra/audit.service';
 import { OutboxService } from '../../infra/outbox.service';
-import { PrismaService } from '../../infra/prisma.service';
+import { PrismaService, type Tx } from '../../infra/prisma.service';
 import { RateLimitService } from '../../infra/rate-limit.service';
-import { StorageService } from '../../infra/storage.service';
+import { StorageService, TooLargeError } from '../../infra/storage.service';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const FORMATS = new Set(['jpeg', 'png', 'webp']);
 /** The person is told "within 7 days"; the clean-up runs every 6 hours, so stop a little earlier. */
 const REVIEW_LIMIT_MS = 6.5 * 86400_000;
 const UPLOAD_KEEP_MS = 3600_000;
+const badPhoto = () => new AppError('VALIDATION_FAILED', 'That file is not a usable photo. Take the selfie again.');
 
 export type PhotoCheckDecision = { decision: 'approve'; photoIds: string[] } | { decision: 'reject'; reason: SelfieRejectReason };
 
@@ -31,6 +33,9 @@ export type PhotoCheckDecision = { decision: 'approve'; photoIds: string[] } | {
 @Injectable()
 export class PhotoCheckService {
   private readonly log = new Logger('PhotoCheck');
+  /** Pictures take memory and CPU, so a rush must not start them all at once. 400 waiting is about 15 seconds of work on 2 cores. */
+  readonly processing = new Slots(4, 400, () => new AppError('DEPENDENCY_DOWN', 'Many people are sending a selfie right now. Try again in a minute.'));
+  private readonly submitting = new Map<string, Promise<PhotoCheckDto>>();
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -99,7 +104,16 @@ export class PhotoCheckService {
     };
   }
 
-  async submit(userId: string): Promise<PhotoCheckDto> {
+  /** Sending again while the first is still being worked on gives the same answer, and takes no second place in the line. */
+  submit(userId: string): Promise<PhotoCheckDto> {
+    const same = this.submitting.get(userId);
+    if (same) return same;
+    const job = this.submitOnce(userId).finally(() => this.submitting.delete(userId));
+    this.submitting.set(userId, job);
+    return job;
+  }
+
+  private async submitOnce(userId: string): Promise<PhotoCheckDto> {
     const row = await this.prisma.photoCheck.findFirst({ where: { userId, state: 'started' } });
     if (!row?.uploadKey) {
       const now = await this.status(userId);
@@ -107,33 +121,38 @@ export class PhotoCheckService {
       throw new AppError('CONFLICT', 'Start the photo check again');
     }
     if (Date.now() - row.createdAt.getTime() > (SELFIE_TTL_SECONDS + 60) * 1000) throw new AppError('CONFLICT', 'That took too long. Start again for a new pose.');
-    const original = await this.storage.get(row.uploadKey);
+    const uploadKey = row.uploadKey;
+    await this.processing.run(() => this.accept(userId, row.id, uploadKey));
+    return this.status(userId);
+  }
+
+  private async accept(userId: string, id: string, uploadKey: string): Promise<void> {
+    const original = await this.storage.get(uploadKey, MAX_BYTES).catch((e: unknown) => {
+      throw e instanceof TooLargeError ? badPhoto() : e;
+    });
     if (!original) throw new AppError('VALIDATION_FAILED', 'The selfie did not arrive. Try again.');
     const selfie = await this.clean(original);
 
     // The key is saved before the file, so a clean-up can always find the file.
-    const selfieKey = `selfies/${userId}/${row.id}.jpg`;
-    await this.prisma.photoCheck.updateMany({ where: { id: row.id, state: 'started' }, data: { selfieKey } });
+    const selfieKey = `selfies/${userId}/${id}.jpg`;
+    await this.prisma.photoCheck.updateMany({ where: { id, state: 'started' }, data: { selfieKey } });
     await this.storage.put(selfieKey, selfie, 'image/jpeg');
-    const sent = await this.prisma.photoCheck.updateMany({ where: { id: row.id, state: 'started' }, data: { state: 'in_review', submittedAt: new Date() } });
-    await this.storage.delete(row.uploadKey).catch(() => undefined);
+    const sent = await this.prisma.photoCheck.updateMany({ where: { id, state: 'started' }, data: { state: 'in_review', submittedAt: new Date() } });
+    await this.storage.delete(uploadKey).catch(() => undefined);
     if (sent.count !== 1) {
-      const now = await this.prisma.photoCheck.findUnique({ where: { id: row.id }, select: { state: true } });
+      const now = await this.prisma.photoCheck.findUnique({ where: { id }, select: { state: true } });
       if (now?.state !== 'in_review') await this.storage.delete(selfieKey).catch(() => undefined);
     }
-    return this.status(userId);
   }
 
   /** Re-encoding drops EXIF and GPS, and refuses anything that is not a picture. */
   private async clean(original: Buffer): Promise<Buffer> {
-    const bad = () => new AppError('VALIDATION_FAILED', 'That file is not a usable photo. Take the selfie again.');
-    if (original.length > MAX_BYTES) throw bad();
     try {
       const { format } = await sharp(original).metadata();
-      if (!format || !FORMATS.has(format)) throw bad();
+      if (!format || !FORMATS.has(format)) throw badPhoto();
       return await sharp(original, { failOn: 'error' }).rotate().resize({ width: 1080, height: 1440, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
     } catch {
-      throw bad();
+      throw badPhoto();
     }
   }
 
@@ -198,6 +217,11 @@ export class PhotoCheckService {
     await this.deleteSelfies(userId);
   }
 
+  /** A ban ends the check: staff must not see or approve it any more. Call `deleteSelfies` after the commit. */
+  async close(tx: Tx, userId: string): Promise<void> {
+    await tx.photoCheck.updateMany({ where: { userId, state: { in: ['started', 'in_review'] } }, data: { state: 'expired', decidedAt: new Date() } });
+  }
+
   // ------------------------------------------------------------ worker
   /** TEST_SELFIE_REVIEW only (refused in production): lets testers see the whole flow without staff. */
   async approveForTesting(waitMs = 8000): Promise<number> {
@@ -225,7 +249,8 @@ export class PhotoCheckService {
     return deleted;
   }
 
-  private async deleteSelfies(userId?: string): Promise<number> {
+  /** Deletes the files of checks that are over. */
+  async deleteSelfies(userId?: string): Promise<number> {
     const rows = await this.prisma.photoCheck.findMany({
       where: { userId, selfieKey: { not: null }, state: { notIn: ['started', 'in_review'] } }, select: { id: true, selfieKey: true },
     });
