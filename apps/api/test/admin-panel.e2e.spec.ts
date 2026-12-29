@@ -116,7 +116,7 @@ describe('admin panel', () => {
       expect(all.total).toBe(4);
       expect(all.items[3]).toEqual({
         userId: asha.userId, firstName: 'Asha', age: 26, city: 'Kochi', status: 'active', liveRestricted: true, finished: true,
-        createdAt: expect.any(String), lastActiveAt: expect.any(String), premium: { state: 'never', endsAt: null },
+        createdAt: expect.any(String), lastActiveAt: expect.any(String), premium: { state: 'never', plan: null, endsAt: null },
       });
       expect(JSON.stringify(all)).not.toContain(asha.phone.slice(3));
 
@@ -156,7 +156,7 @@ describe('admin panel', () => {
 
   describe('premium', () => {
     const give = (auth: object, userId: string, b: object = {}) =>
-      ctx.http.post(`/v1/admin/users/${userId}/premium`).set(auth as never).send({ id: newId(), days: 30, reason: 'beta member', ...b });
+      ctx.http.post(`/v1/admin/users/${userId}/premium`).set(auth as never).send({ id: newId(), plan: 'premium', days: 30, reason: 'beta member', ...b });
     const list = async (auth: object, premium: string) => (await ctx.http.get(`/v1/admin/users?premium=${premium}`).set(auth as never).expect(200)).body.items;
 
     it('is kept from moderators', async () => {
@@ -236,7 +236,7 @@ describe('admin panel', () => {
       expect(await names('never')).toEqual(['Never']);
       expect((await list(admin.auth, 'ended'))[0].premium.state).toBe('ended');
       const s = (await ctx.http.get('/v1/admin/stats').set(admin.auth).expect(200)).body;
-      expect(s.premium).toEqual({ active: 2, ending: 1, ended: 1, rupeesThisMonth: 300 });
+      expect(s.premium).toEqual({ active: 2, super: 0, ending: 1, ended: 1, rupeesThisMonth: 300 });
       expect(d.userId).toBeTruthy();
     });
 

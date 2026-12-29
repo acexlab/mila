@@ -6,10 +6,10 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, with
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, backend, type Mode } from '../../api';
 import { Icon } from '../../components/Icon';
-import { Glow, LiveDot, Pill, PressScale, T } from '../../components/ui';
-import { intentLabel } from '../../lib/format';
+import { Cell, Glow, Group, IconTile, LiveDot, Pill, PressScale, T } from '../../components/ui';
+import { filterCount } from '../../features/plans/plans';
 import { micStatus } from '../../features/live/audio/mic';
-import { useCatalog, useMe } from '../../state/queries';
+import { useMe } from '../../state/queries';
 import { brand, font, radius, useTheme } from '../../theme';
 
 function WaveBar({ i }: { i: number }) {
@@ -26,7 +26,6 @@ export default function Live() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const me = useMe();
-  const cat = useCatalog();
   const [err, setErr] = useState<string | null>(null);
   const join = useMutation({
     mutationFn: (mode: Mode) => backend.liveJoin(mode),
@@ -43,7 +42,7 @@ export default function Live() {
   const l = me.data?.limits;
   const p = me.data?.preferences;
   const show = !p ? '' : p.showGenders.length > 1 ? 'Everyone' : p.showGenders[0] === 'man' ? 'Men' : 'Women';
-  const area = p?.cityIds.map((id) => cat.data?.cities.find((x) => x.id === id)?.name).filter(Boolean).join(', ') || 'Kerala';
+  const more = me.data ? filterCount(me.data) : 0;
   const paused = p?.paused;
 
   return (
@@ -52,11 +51,11 @@ export default function Live() {
         <T v="large" accessibilityRole="header">Live</T>
         <Pill><LiveDot /><T v="foot" color={c.label}>Verified adults only</T></Pill>
       </View>
-      <Pressable onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} style={[styles.prefline, { backgroundColor: c.elev }]} accessibilityRole="button">
+      <Pressable onPress={() => router.push('/filters')} style={[styles.prefline, { backgroundColor: c.elev }]} accessibilityRole="button">
         <View style={[styles.ico, { backgroundColor: c.fill }]}><Icon name="sliders" size={18} color={c.label} /></View>
         <View style={{ flex: 1 }}>
           <T v="headline" style={{ fontSize: 15 }}>Matching you with</T>
-          <T v="foot">{show} · {p?.ageMin}–{p?.ageMax} · {area} · {intentLabel(me.data?.profile.intent)}</T>
+          <T v="foot">{show} · {p?.ageMin}–{p?.ageMax}{more ? ` · ${more} more ${more === 1 ? 'filter' : 'filters'}` : ''}</T>
         </View>
         <T color={c.label3} style={{ fontSize: 22 }}>›</T>
       </Pressable>
@@ -97,6 +96,9 @@ export default function Live() {
       </PressScale>
 
       {err ? <T v="foot" color={brand.red}>{err}</T> : null}
+      {me.data && me.data.plan.current !== 'super_premium' ? (
+        <Group><Cell first left={<IconTile name="mic" bg={brand.warm1} />} label="More calls a day" value="See plans" onPress={() => router.push('/plans')} /></Group>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 4 }}>
         <View style={[styles.ico, { backgroundColor: c.fill }]}><Icon name="shield" size={18} color={c.label2} /></View>
         <T v="foot" style={{ flex: 1 }}>Verified adults only. Photos stay blurred until you both continue. Calls are never recorded.</T>

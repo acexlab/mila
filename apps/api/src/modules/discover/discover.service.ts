@@ -16,6 +16,20 @@ const CACHE_TTL = 3600;
 const FEED = 500;
 /** The sign-up answers are the largest single part of the score: up to 100, and 50 when we know nothing. */
 const AFFINITY_POINTS = 100;
+/** Only filters the person's plan includes count: 1 is Premium, 2 is Super Premium (see FILTERS in shared). */
+const PLAN_SQL = (user: string) => `COALESCE((SELECT CASE WHEN m.super_ends_at > now() THEN 2 WHEN m.ends_at > now() THEN 1 ELSE 0 END FROM memberships m WHERE m.user_id = ${user}), 0)`;
+/** One person's plan filters (`f`, with their id and `plan`) against another person (`p`, with `user_id`, `city_id`, `intent`). */
+const PASSES_SQL = (f: string, fUser: string, p: string) => `(
+    (${f}.plan < 1 OR (
+      (cardinality(${f}.city_ids) = 0 OR ${p}.city_id = ANY(${f}.city_ids))
+      AND (cardinality(${f}.intents) = 0 OR ${p}.intent = ANY(${f}.intents))
+      AND (cardinality(${f}.interest_ids) = 0 OR EXISTS (SELECT 1 FROM user_interests ui WHERE ui.user_id = ${p}.user_id AND ui.interest_id = ANY(${f}.interest_ids)))
+      AND (NOT ${f}.verified_only OR (SELECT bool_and(ph.verified_at IS NOT NULL) FROM profile_photos ph WHERE ph.user_id = ${p}.user_id AND ph.state = 'approved'))))
+    AND (${f}.plan < 2 OR (
+      (cardinality(${f}.religions) = 0 OR EXISTS (SELECT 1 FROM religion_answers r WHERE r.user_id = ${p}.user_id AND r.religion = ANY(${f}.religions)))
+      AND NOT EXISTS (
+        SELECT 1 FROM match_answers mine WHERE mine.user_id = ${fUser} AND mine.question_id = ANY(${f}.same_answers)
+          AND NOT EXISTS (SELECT 1 FROM match_answers t WHERE t.user_id = ${p}.user_id AND t.question_id = mine.question_id AND t.option_ids && mine.option_ids)))))`;
 const AGE_SQL = (col: string) => `date_part('year', age((now() AT TIME ZONE 'Asia/Kolkata')::date, ${col}))::int`;
 
 /**
@@ -25,8 +39,9 @@ const AGE_SQL = (col: string) => `date_part('year', age((now() AT TIME ZONE 'Asi
  */
 export const CANDIDATES_SQL = `
 WITH me AS (
-  SELECT u.id, p.gender, p.intent, p.city_id, c.launch_region_id AS region_id, ${AGE_SQL('p.birth_date')} AS age,
-         pr.show_genders, pr.age_min, pr.age_max, pr.intents, pr.city_ids
+  SELECT u.id, u.id AS user_id, p.gender, p.intent, p.city_id, c.launch_region_id AS region_id, ${AGE_SQL('p.birth_date')} AS age,
+         pr.show_genders, pr.age_min, pr.age_max, pr.intents, pr.city_ids, pr.interest_ids, pr.verified_only, pr.religions, pr.same_answers,
+         ${PLAN_SQL('u.id')} AS plan
   FROM users u JOIN profiles p ON p.user_id = u.id JOIN preferences pr ON pr.user_id = u.id JOIN cities c ON c.id = p.city_id
   WHERE u.id = $1::uuid
 ),
@@ -43,17 +58,15 @@ SELECT cand.id,
 FROM me
 JOIN users cand ON cand.id <> me.id AND cand.status = 'active'
 JOIN profiles cp ON cp.user_id = cand.id AND cp.completed_at IS NOT NULL
-JOIN preferences cpr ON cpr.user_id = cand.id AND cpr.paused = false
+JOIN (SELECT pr.*, ${PLAN_SQL('pr.user_id')} AS plan FROM preferences pr) cpr ON cpr.user_id = cand.id AND cpr.paused = false
 JOIN cities cc ON cc.id = cp.city_id AND cc.launch_region_id = me.region_id
 WHERE EXISTS (SELECT 1 FROM age_verifications av WHERE av.user_id = cand.id AND av.status = 'passed')
   AND (SELECT count(*) FROM profile_photos ph WHERE ph.user_id = cand.id AND ph.state = 'approved') >= 2
   AND cp.gender = ANY(me.show_genders) AND me.gender = ANY(cpr.show_genders)
   AND ${AGE_SQL('cp.birth_date')} BETWEEN me.age_min AND me.age_max
   AND me.age BETWEEN cpr.age_min AND cpr.age_max
-  AND (cardinality(me.city_ids) = 0 OR cp.city_id = ANY(me.city_ids))
-  AND (cardinality(cpr.city_ids) = 0 OR me.city_id = ANY(cpr.city_ids))
-  AND (cardinality(me.intents) = 0 OR cp.intent = ANY(me.intents))
-  AND (cardinality(cpr.intents) = 0 OR me.intent = ANY(cpr.intents))
+  AND ${PASSES_SQL('me', 'me.id', 'cp')}
+  AND ${PASSES_SQL('cpr', 'cpr.user_id', 'me')}
   AND NOT EXISTS (SELECT 1 FROM swipes s WHERE s.actor_id = me.id AND s.target_id = cand.id)
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = me.id AND b.blocked_id = cand.id) OR (b.blocker_id = cand.id AND b.blocked_id = me.id))
   AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.status = 'active' AND m.user_lo = LEAST(me.id, cand.id) AND m.user_hi = GREATEST(me.id, cand.id))

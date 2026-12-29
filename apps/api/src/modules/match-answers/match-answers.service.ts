@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
-  answersProblem, MATCH_QUESTIONS, PRIVATE_ANSWERS_CONSENT_VERSION, PRIVATE_QUESTIONS,
-  type Answers, type MatchAnswersDto, type MatchAnswersPutInput, type MatchProfile, type PrivateAnswersPutInput,
+  answersProblem, MATCH_QUESTIONS, PRIVATE_ANSWERS_CONSENT_VERSION, PRIVATE_QUESTIONS, RELIGION_CONSENT_VERSION,
+  type Answers, type MatchAnswersDto, type MatchAnswersPutInput, type MatchProfile, type PrivateAnswersPutInput, type ReligionPutInput,
 } from '@mila/shared';
 import { AppError } from '../../common/errors';
 import { AuditService } from '../../infra/audit.service';
@@ -23,14 +23,16 @@ export class MatchAnswersService {
 
   /** Owner view. */
   async mine(userId: string): Promise<MatchAnswersDto> {
-    const [rows, consent] = await Promise.all([
+    const [rows, consent, religion] = await Promise.all([
       this.prisma.matchAnswer.findMany({ where: { userId } }),
       this.prisma.privateAnswerConsent.findUnique({ where: { userId }, include: { answers: true } }),
+      this.prisma.religionAnswer.findUnique({ where: { userId } }),
     ]);
     return {
       answers: toAnswers(rows),
       priorities: rows.filter((r) => r.priority).map((r) => r.questionId),
       privateAnswers: consent ? toAnswers(consent.answers) : null,
+      religion: religion?.religion ?? null,
     };
   }
 
@@ -74,6 +76,31 @@ export class MatchAnswersService {
     await this.prisma.$transaction(async (tx) => {
       const gone = await tx.privateAnswerConsent.deleteMany({ where: { userId } });
       if (gone.count) await this.audit.record({ actorId: userId, action: 'private_answers.consent_withdrawn', targetType: 'user', targetId: userId }, tx);
+    });
+    return this.mine(userId);
+  }
+
+  /** Separate from the private answers, because Super Premium members can filter by this one. */
+  async saveReligion(userId: string, b: ReligionPutInput) {
+    if (b.consentVersion !== RELIGION_CONSENT_VERSION) throw new AppError('VALIDATION_FAILED', 'That version is out of date. Reload and try again.');
+    await this.limit(userId);
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.religionAnswer.findUnique({ where: { userId } });
+      const same = before?.consentVersion === b.consentVersion;
+      await tx.religionAnswer.upsert({
+        where: { userId }, create: { userId, religion: b.religion, consentVersion: b.consentVersion },
+        update: { religion: b.religion, consentVersion: b.consentVersion, acceptedAt: same ? undefined : new Date() },
+      });
+      if (!same) await this.audit.record({ actorId: userId, action: 'religion.consent_given', targetType: 'user', targetId: userId, meta: { version: b.consentVersion } }, tx);
+    });
+    return this.mine(userId);
+  }
+
+  /** Withdraws the consent and deletes the answer. */
+  async deleteReligion(userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const gone = await tx.religionAnswer.deleteMany({ where: { userId } });
+      if (gone.count) await this.audit.record({ actorId: userId, action: 'religion.consent_withdrawn', targetType: 'user', targetId: userId }, tx);
     });
     return this.mine(userId);
   }

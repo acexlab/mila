@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { ageFromBirthDate } from '@mila/shared';
+import { ageFromBirthDate, applyPlan } from '@mila/shared';
 import { AppError, notEligible } from '../../common/errors';
 import { AppConfigService } from '../../infra/app-config.service';
+import { PlanService } from '../../infra/plan.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { RateLimitService } from '../../infra/rate-limit.service';
 import { RedisService } from '../../infra/redis.service';
 import { UsageService } from '../../infra/usage.service';
 import { MatchAnswersService } from '../match-answers/match-answers.service';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { queueKey, ticketKey, timeoutKey, TICKET_TTL_SECONDS, toHash, fromHash, type Ticket } from './tickets';
 
 export type LiveMode = 'audio' | 'chat';
@@ -20,6 +22,8 @@ export class LiveQueueService {
     private readonly usage: UsageService,
     private readonly rl: RateLimitService,
     private readonly answers: MatchAnswersService,
+    private readonly plans: PlanService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   async modeEnabled(mode: LiveMode, regionId: number): Promise<boolean> {
@@ -33,7 +37,7 @@ export class LiveQueueService {
   async join(userId: string, mode: LiveMode) {
     const me = await this.prisma.profile.findUniqueOrThrow({
       where: { userId },
-      include: { city: true, user: { select: { preferences: true, interests: { select: { interestId: true } } } } },
+      include: { city: true, user: { select: { preferences: true, religion: true, interests: { select: { interestId: true } } } } },
     });
     const prefs = me.user.preferences;
     if (!me.city || !prefs || !me.birthDate || !me.gender || !me.intent) throw notEligible('PROFILE_INCOMPLETE');
@@ -49,7 +53,8 @@ export class LiveQueueService {
     await this.leave(userId);
     const t: Ticket = {
       userId, mode, regionId, gender: me.gender, showGenders: prefs.showGenders, age: ageFromBirthDate(me.birthDate.toISOString().slice(0, 10)),
-      ageMin: prefs.ageMin, ageMax: prefs.ageMax, intent: me.intent, intents: prefs.intents, cityId: me.cityId!, cityIds: prefs.cityIds,
+      ageMin: prefs.ageMin, ageMax: prefs.ageMax, intent: me.intent, cityId: me.cityId!,
+      filters: applyPlan(prefs, await this.plans.of(userId)), verified: (await this.photoCheck.verifiedAmong([userId])).has(userId), religion: me.user.religion?.religion ?? null,
       interests: me.user.interests.map((i) => i.interestId), match: (await this.answers.scoringProfiles([userId]))(userId), joinedAt: Date.now(),
     };
     await this.redis.client

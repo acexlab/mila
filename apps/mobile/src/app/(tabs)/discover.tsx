@@ -12,9 +12,10 @@ import { Icon } from '../../components/Icon';
 import { Button, Gradient, Loading, Pill, PressScale, T, Wordmark } from '../../components/ui';
 import { ProfileCard } from '../../features/discover/ProfileCard';
 import { ProfileSheet } from '../../features/discover/ProfileSheet';
+import { filterCount } from '../../features/plans/plans';
 import { ReportSheet } from '../../features/safety/ReportSheet';
 import { newId } from '../../lib/id';
-import { qk } from '../../state/queries';
+import { qk, useMe } from '../../state/queries';
 import { brand, ease, font, useTheme } from '../../theme';
 
 type Action = 'like' | 'pass';
@@ -25,6 +26,7 @@ export default function Discover() {
   const { width } = useWindowDimensions();
   const qc = useQueryClient();
   const feed = useQuery({ queryKey: qk.candidates, queryFn: () => backend.candidates() });
+  const me = useMe();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [quotaHit, setQuotaHit] = useState(false);
   const [sheet, setSheet] = useState<'profile' | 'report' | null>(null);
@@ -124,7 +126,7 @@ export default function Discover() {
       <Wordmark size={30} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Pill style={{ alignSelf: 'center' }}><T v="foot" color={c.label}><T v="foot" color={brand.tint} style={{ fontFamily: font.bold }}>{left}</T>/{limits?.swipes.limit ?? 20} today</T></Pill>
-        <Pressable onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} hitSlop={8} accessibilityLabel="Preferences" style={styles.navbtn}>
+        <Pressable onPress={() => router.push('/filters')} hitSlop={8} accessibilityLabel="Filters" style={styles.navbtn}>
           <Icon name="sliders" size={24} color={c.label} />
         </Pressable>
       </View>
@@ -137,6 +139,14 @@ export default function Discover() {
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {head}
         <Empty title="Can't load people" sub={ApiError.message(feed.error)} cta="Try Again" onCta={() => void feed.refetch()} />
+      </View>
+    );
+  }
+  if (!top && left > 0 && !quotaHit && me.data && filterCount(me.data)) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        {head}
+        <Empty title="Nobody new fits your filters" sub="Take one off to see more people." cta="Change Filters" onCta={() => router.push('/filters')} />
       </View>
     );
   }

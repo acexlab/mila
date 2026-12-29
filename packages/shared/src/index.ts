@@ -10,3 +10,4 @@ export * from './legal-markdown';
 export * from './legal-texts';
 export * from './match-questions';
 export * from './photo-check';
+export * from './plans';

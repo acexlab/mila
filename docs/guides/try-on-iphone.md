@@ -27,6 +27,7 @@ The server holds fake people only. Never invite real users to it.
 |---|---|
 | Start as a new person | Any 10-digit number that is not in the next row, and your code. You go through the whole sign-up, with your own photos. |
 | Start with a full profile | `99990 00001` (Nikhil, 20 people already like him) or `99990 00002` (Anjali) |
+| The plans | Sign in as Nikhil (Super Premium), Anjali (Premium) or a new number (Free), then **You → Filters** and **You → See plans** |
 | A voice call alone | **Live → Join audio match**, allow the microphone, and wait about 15 seconds. The test partner plays three notes, then repeats what you say about a second later. |
 | A voice call with a friend | Both open the link, sign in with two numbers (for example the two above) and join at the same time. Real people are paired first. |
 | Random chat | **Live → Join random chat**. The test partner writes, and taps Like after a few lines. |

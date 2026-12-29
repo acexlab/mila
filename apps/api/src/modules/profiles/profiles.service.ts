@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type Gender, type Intent } from '@prisma/client';
 import {
-  ageFromBirthDate, filterText, LEGAL_VERSIONS,
+  ageFromBirthDate, filterText, LEGAL_VERSIONS, lockedFilter, PlanLabel,
   type ConsentsPostInput, type InterestsPutInput, type MeDto, type PreferencesPatchInput, type ProfilePatchInput, type PromptsPutInput,
 } from '@mila/shared';
 import { AppError, notEligible } from '../../common/errors';
 import { newId } from '../../common/ids';
 import { AuditService } from '../../infra/audit.service';
 import { PhoneCryptoService } from '../../infra/phone-crypto.service';
+import { PlanService } from '../../infra/plan.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { UsageService } from '../../infra/usage.service';
 import { PhotoCheckService } from '../photo-check/photo-check.service';
@@ -23,6 +24,7 @@ export class ProfilesService {
     private readonly prisma: PrismaService,
     private readonly phones: PhoneCryptoService,
     private readonly usage: UsageService,
+    private readonly plans: PlanService,
     private readonly photos: PhotoMapper,
     private readonly completion: CompletionService,
     private readonly audit: AuditService,
@@ -72,9 +74,14 @@ export class ProfilesService {
             ageMax: u.preferences.ageMax,
             intents: u.preferences.intents,
             cityIds: u.preferences.cityIds,
+            interestIds: u.preferences.interestIds,
+            verifiedOnly: u.preferences.verifiedOnly,
+            religions: u.preferences.religions,
+            sameAnswers: u.preferences.sameAnswers,
             paused: u.preferences.paused,
           }
         : null,
+      plan: await this.plans.mine(userId),
       consentsCurrent: docs.every((d) => u.consents.some((c) => c.doc === d && c.version === LEGAL_VERSIONS[d])),
       missing,
       notice: await noticeFor(this.prisma, u),
@@ -128,6 +135,8 @@ export class ProfilesService {
   }
 
   async patchPreferences(userId: string, b: PreferencesPatchInput) {
+    const locked = lockedFilter(b, await this.plans.of(userId));
+    if (locked) throw notEligible('PLAN_REQUIRED', `This filter comes with ${PlanLabel[locked.plan]}`);
     const cur = await this.prisma.preference.findUnique({ where: { userId } });
     const next = {
       showGenders: (b.showGenders ?? cur?.showGenders ?? ['man', 'woman', 'non_binary']) as Gender[],
@@ -135,11 +144,19 @@ export class ProfilesService {
       ageMax: b.ageMax ?? cur?.ageMax ?? 99,
       intents: (b.intents ?? cur?.intents ?? []) as Intent[],
       cityIds: b.cityIds ?? cur?.cityIds ?? [],
+      interestIds: b.interestIds ?? cur?.interestIds ?? [],
+      verifiedOnly: b.verifiedOnly ?? cur?.verifiedOnly ?? false,
+      religions: b.religions ?? cur?.religions ?? [],
+      sameAnswers: b.sameAnswers ?? cur?.sameAnswers ?? [],
     };
     if (next.ageMin > next.ageMax) throw new AppError('VALIDATION_FAILED', 'Minimum age must be below maximum age');
     if (next.cityIds.length) {
       const n = await this.prisma.city.count({ where: { id: { in: next.cityIds }, active: true } });
       if (n !== new Set(next.cityIds).size) throw new AppError('VALIDATION_FAILED', 'Unknown city');
+    }
+    if (b.interestIds?.length) {
+      const n = await this.prisma.interest.count({ where: { id: { in: b.interestIds } } });
+      if (n !== new Set(b.interestIds).size) throw new AppError('VALIDATION_FAILED', 'Unknown interest');
     }
     await this.prisma.preference.upsert({ where: { userId }, create: { userId, ...next }, update: next });
     return this.me(userId);

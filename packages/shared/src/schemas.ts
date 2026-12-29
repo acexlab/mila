@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Icebreaker } from './match-questions';
 import type { PhotoCheckDto } from './photo-check';
+import { MAX_SAME_ANSWERS, PUBLIC_QUESTION_IDS, RELIGION_IDS, type Plan, type PlanFilters } from './plans';
 import {
   ConsentDoc, Gender, GrievanceCategory, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
   SwipeAction,
@@ -101,6 +102,10 @@ export const preferencesPatchSchema = z
     ageMax: z.number().int().min(18).max(99).optional(),
     intents: z.array(z.enum(Intent)).optional(),
     cityIds: z.array(z.number().int().positive()).max(20).optional(),
+    interestIds: z.array(z.number().int().positive()).max(10).optional(),
+    verifiedOnly: z.boolean().optional(),
+    religions: z.array(z.enum(RELIGION_IDS)).max(RELIGION_IDS.length).optional(),
+    sameAnswers: z.array(z.enum(PUBLIC_QUESTION_IDS)).max(MAX_SAME_ANSWERS).optional(),
   })
   .strict()
   .refine((p) => p.ageMin === undefined || p.ageMax === undefined || p.ageMin <= p.ageMax, {
@@ -129,12 +134,17 @@ export type MatchAnswersPutInput = z.infer<typeof matchAnswersPutSchema>;
 /** Needs its own consent; the version is the text the person agreed to. */
 export const privateAnswersPutSchema = z.object({ consentVersion: z.string().min(1).max(20), answers: answerList }).strict();
 export type PrivateAnswersPutInput = z.infer<typeof privateAnswersPutSchema>;
+/** One call gives the consent and the answer. */
+export const religionPutSchema = z.object({ consentVersion: z.string().min(1).max(20), religion: z.enum(RELIGION_IDS) }).strict();
+export type ReligionPutInput = z.infer<typeof religionPutSchema>;
 /** Owner only. */
 export interface MatchAnswersDto {
   answers: Record<string, string[]>;
   priorities: string[];
   /** null until the person agrees to the private questions. */
   privateAnswers: Record<string, string[]> | null;
+  /** null until they agree and answer. */
+  religion: string | null;
 }
 
 // ---------- photos ----------
@@ -276,14 +286,15 @@ export interface MeDto {
   photoCheck: PhotoCheckDto;
   prompts: PromptAnswerDto[];
   interests: InterestDto[];
-  preferences: {
+  /** Filters above the current plan stay saved, but are not used. */
+  preferences: ({
     showGenders: string[];
     ageMin: number;
     ageMax: number;
-    intents: string[];
-    cityIds: number[];
     paused: boolean;
-  } | null;
+  } & PlanFilters) | null;
+  /** endsAt: all paid time together. superEndsAt: when Super Premium turns into Premium, or ends. */
+  plan: { current: Plan; endsAt: string | null; superEndsAt: string | null; callsPerDay: Record<Plan, number> };
   consentsCurrent: boolean;
   missing: string[];
   notice: NoticeDto | null;

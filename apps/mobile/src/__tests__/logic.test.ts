@@ -6,7 +6,8 @@ const me = (p: Partial<MeDto>): MeDto => ({
   userId: 'u', phone: '', status: 'active', role: 'user', ageCheck: 'passed',
   profile: { firstName: 'A', age: 25, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: '2026-12-01' },
   photos: [], prompts: [], interests: [], preferences: null, photoCheck: { enabled: false, status: 'none', reason: null }, consentsCurrent: true, missing: [], notice: null,
-  limits: { swipes: { used: 0, limit: 20 }, audio: { used: 0, limit: 5 }, chats: { used: 0, limit: 10 }, resetsAt: '' },
+  limits: { swipes: { used: 0, limit: 20 }, audio: { used: 0, limit: 2 }, chats: { used: 0, limit: 10 }, resetsAt: '' },
+  plan: { current: 'free', endsAt: null, superEndsAt: null, callsPerDay: { free: 2, premium: 10, super_premium: 30 } },
   ...p,
 });
 

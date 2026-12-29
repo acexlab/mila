@@ -1,3 +1,4 @@
+import { PlanLabel } from '@mila/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -11,6 +12,7 @@ import { ComplaintAnswers } from '../../features/legal/ComplaintAnswers';
 import { LegalLinks } from '../../features/legal/LegalLinks';
 import { PhotoCheckCard } from '../../features/photo-check/PhotoCheckCard';
 import { VerifiedBadge } from '../../features/photo-check/VerifiedBadge';
+import { filterCount, planEnds } from '../../features/plans/plans';
 import { PushCell } from '../../features/push/PushCell';
 import { NoticeCard } from '../../features/safety/NoticeCard';
 import { intentLabel } from '../../lib/format';
@@ -83,6 +85,12 @@ export default function You() {
         {d.notice ? <NoticeCard notice={d.notice} /> : null}
         <PhotoCheckCard check={d.photoCheck} />
 
+        <Section title="Your plan" foot={d.plan.endsAt ? planEnds(d.plan) : undefined}>
+          <Group>
+            <Cell first left={<IconTile name="heart" bg={brand.warm1} />} label={PlanLabel[d.plan.current]} value="See plans" onPress={() => router.push('/plans')} />
+          </Group>
+        </Section>
+
         <Section title="Today">
           <Group>
             <Cell first label="Swipes left" value={`${Math.max(0, l.swipes.limit - l.swipes.used)} of ${l.swipes.limit}`} />
@@ -94,9 +102,11 @@ export default function You() {
 
         <Section title="Privacy and safety" foot={paused ? "You're hidden from Discover and Live. Chats stay open." : undefined}>
           <Group>
-            <Cell first left={<IconTile name="sliders" bg={brand.tint} />} label="Preferences" onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} />
+            <Cell first left={<IconTile name="sliders" bg={brand.tint} />} label="Filters" value={filterCount(d) ? `${filterCount(d)} on` : undefined} onPress={() => router.push('/filters')} />
+            <Cell left={<IconTile name="you" bg={brand.blue} />} label="About you" onPress={() => router.push({ pathname: '/(onboarding)/prefs', params: { edit: '1' } })} />
             <Cell left={<IconTile name="heart" bg={brand.warm2} />} label="Your answers" value={mine.data && !Object.keys(mine.data.answers).length ? 'Answer now' : undefined} onPress={() => router.push({ pathname: '/(onboarding)/questions', params: { edit: '1' } })} />
             <Cell left={<IconTile name="lock" bg={brand.ink2} />} label="Private answers" onPress={() => router.push({ pathname: '/(onboarding)/private', params: { edit: '1' } })} />
+            <Cell left={<IconTile name="lock" bg={brand.ink2} />} label="Religion" value={mine.data && !mine.data.religion ? 'Optional' : undefined} onPress={() => router.push({ pathname: '/(onboarding)/religion', params: { edit: '1' } })} />
             <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
             <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
             <Cell left={<IconTile name="shield" bg={brand.tint} />} label="Download my data" onPress={() => setSheet('data')} />

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Put, UseGuards } from '@nestjs/common';
-import { matchAnswersPutSchema, privateAnswersPutSchema, type MatchAnswersPutInput, type PrivateAnswersPutInput } from '@mila/shared';
+import { matchAnswersPutSchema, privateAnswersPutSchema, religionPutSchema, type MatchAnswersPutInput, type PrivateAnswersPutInput, type ReligionPutInput } from '@mila/shared';
 import { CurrentUser, type AuthUser } from '../../common/current-user';
 import { zbody } from '../../common/zod.pipe';
 import { AuthGuard } from '../../guards/auth.guard';
@@ -30,5 +30,15 @@ export class MatchAnswersController {
   @Delete('private-answers')
   deletePrivate(@CurrentUser() u: AuthUser) {
     return this.answers.deletePrivate(u.id);
+  }
+
+  @Put('religion')
+  saveReligion(@CurrentUser() u: AuthUser, @Body(zbody(religionPutSchema)) b: ReligionPutInput) {
+    return this.answers.saveReligion(u.id, b);
+  }
+
+  @Delete('religion')
+  deleteReligion(@CurrentUser() u: AuthUser) {
+    return this.answers.deleteReligion(u.id);
   }
 }

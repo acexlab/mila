@@ -12,7 +12,10 @@ export const INTIMATE_IMAGE_HOURS = 2;
 export const UNDO_WINDOW_SECONDS = 30;
 export const APP_CONFIG_DEFAULTS = {
   swipes_per_day: 20,
-  audio_per_day: 5,
+  /** Free, then the two paid plans. */
+  audio_per_day: 2,
+  audio_per_day_premium: 10,
+  audio_per_day_super: 30,
   chat_per_day: 10,
   audio_seconds: 60,
   chat_seconds: 300,

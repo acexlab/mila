@@ -64,7 +64,7 @@ Sign in with the phone number and your 6-digit test code. No SMS arrives.
 10 seconds of each other. You are paired with each other, because the bots wait before they step in. Try it once with
 both phones on mobile data and Wi-Fi off.
 
-Each person has 5 audio matches a day, and the same two people aren't paired again for 24 hours. For another
+On the Free plan a person has 2 audio matches a day (Nikhil has 30, Anjali 10), and the same two people aren't paired again for 24 hours. For another
 two-phone call the same day, use new accounts.
 
 ## 5. Try the moderators' website (optional)

@@ -8,7 +8,7 @@ import { notFound } from '../../common/errors';
 import { PrismaService } from '../../infra/prisma.service';
 import { StorageService } from '../../infra/storage.service';
 import { PhotoCheckService } from '../photo-check/photo-check.service';
-import { premiumState } from './premium.service';
+import { paidPlan, premiumState } from './premium.service';
 
 const PAGE = 50;
 const DAY = 86400_000;
@@ -115,7 +115,7 @@ export class AdminQueries {
       limited: LIMITED, banned: { status: 'banned' }, deleted: { status: 'deleted' },
     };
     const premium: Record<NonNullable<AdminUsersQuery['premium']>, Prisma.UserWhereInput> = {
-      active: { membership: { endsAt: { gt: now } } }, ending: { membership: { endsAt: { gt: now, lte: soon } } },
+      active: { membership: { endsAt: { gt: now } } }, super: { membership: { superEndsAt: { gt: now } } }, ending: { membership: { endsAt: { gt: now, lte: soon } } },
       ended: { membership: { endsAt: { lte: now } } }, never: { membership: null, status: { notIn: ['banned', 'deleted'] } },
     };
     const where: Prisma.UserWhereInput = {
@@ -141,7 +141,7 @@ export class AdminQueries {
         userId: u.id, firstName: u.profile?.firstName ?? null, age: u.profile?.birthDate ? ageFromBirthDate(u.profile.birthDate.toISOString().slice(0, 10)) : null,
         city: u.profile?.city?.name ?? null, status: u.status, liveRestricted: u.liveRestricted, finished: !!u.profile?.completedAt,
         createdAt: u.createdAt.toISOString(), lastActiveAt: u.lastActiveAt?.toISOString() ?? null,
-        premium: { state: premiumState(u.membership, now), endsAt: u.membership?.endsAt.toISOString() ?? null },
+        premium: { state: premiumState(u.membership, now), plan: paidPlan(u.membership, now), endsAt: u.membership?.endsAt.toISOString() ?? null },
       })),
       nextCursor: rows.length > PAGE ? String(offset + PAGE) : null,
     };
@@ -159,20 +159,20 @@ export class AdminQueries {
     const here: Prisma.UserWhereInput = { status: { not: 'deleted' } };
     const people = (w: Prisma.UserWhereInput) => this.prisma.user.count({ where: { AND: [here, w] } });
     const live = (mode: 'audio' | 'chat') => this.prisma.liveSession.count({ where: { mode, startedAt: { gte: week } } });
-    const members = (endsAt: Prisma.DateTimeFilter) => this.prisma.membership.count({ where: { endsAt } });
+    const members = (where: Prisma.MembershipWhereInput) => this.prisma.membership.count({ where });
     const [total, finished, newToday, newThisWeek, activeToday, activeThisWeek, restricted, banned] = await Promise.all([
       people({}), people({ profile: { completedAt: { not: null } } }), people({ createdAt: { gte: today } }), people({ createdAt: { gte: week } }),
       people({ lastActiveAt: { gte: today } }), people({ lastActiveAt: { gte: week } }), people(LIMITED), people({ status: 'banned' }),
     ]);
-    const [matches, audio, chats, active, ending, ended, paid] = await Promise.all([
+    const [matches, audio, chats, active, superPremium, ending, ended, paid] = await Promise.all([
       this.prisma.match.count({ where: { createdAt: { gte: week } } }), live('audio'), live('chat'),
-      members({ gt: now }), members({ gt: now, lte: soon }), members({ lte: now }),
+      members({ endsAt: { gt: now } }), members({ superEndsAt: { gt: now } }), members({ endsAt: { gt: now, lte: soon } }), members({ endsAt: { lte: now } }),
       this.prisma.membershipEntry.aggregate({ where: { kind: 'paid', createdAt: { gte: month } }, _sum: { amountPaise: true } }),
     ]);
     return {
       people: { total, finished, newToday, newThisWeek, activeToday, activeThisWeek, restricted, banned },
       week: { matches, audio, chats },
-      premium: { active, ending, ended, rupeesThisMonth: (paid._sum.amountPaise ?? 0) / 100 },
+      premium: { active, super: superPremium, ending, ended, rupeesThisMonth: (paid._sum.amountPaise ?? 0) / 100 },
     };
   }
 

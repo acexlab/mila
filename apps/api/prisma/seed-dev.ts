@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import sharp from 'sharp';
-import { LEGAL_VERSIONS, questionsFor } from '@mila/shared';
+import { RELIGION_CONSENT_VERSION, RELIGION_IDS, LEGAL_VERSIONS, questionsFor } from '@mila/shared';
 import { AppModule } from '../src/app.module';
 import { newId } from '../src/common/ids';
 import { PhoneCryptoService } from '../src/infra/phone-crypto.service';
@@ -142,7 +142,15 @@ async function main() {
   for (const actorId of likers) {
     await prisma.swipe.upsert({ where: { actorId_targetId: { actorId, targetId: nikhil } }, create: { id: newId(), actorId, targetId: nikhil, action: 'like' }, update: {} });
   }
-  void anjali;
+  // Testers can compare the plans: Nikhil has Super Premium, Anjali has Premium, everyone else is on Free.
+  const year = new Date(Date.now() + 365 * 86400_000);
+  for (const [userId, superEndsAt] of [[nikhil, year], [anjali, null]] as const) {
+    await prisma.membership.upsert({ where: { userId }, create: { userId, endsAt: year, superEndsAt }, update: {} });
+  }
+  // So the religion filter has something to find. One in five gave no answer.
+  await prisma.religionAnswer.createMany({
+    data: fakes.filter((_, i) => i % 5 !== 4).map((userId, i) => ({ userId, religion: RELIGION_IDS[[0, 2, 1, 7][i % 4]!]!, consentVersion: RELIGION_CONSENT_VERSION })), skipDuplicates: true,
+  });
   console.warn(`dev seed done: 2 demo users (+919999000001, +919999000002) and ${total} fake users`);
   await app.close();
 }

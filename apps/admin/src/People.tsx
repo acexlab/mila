@@ -1,4 +1,4 @@
-import type { AdminPremiumDto, AdminStatsDto, AdminUserRow, AdminUsersDto, AdminUsersQuery, PremiumState } from '@mila/shared';
+import type { AdminPremiumDto, AdminStatsDto, AdminUserRow, AdminUsersDto, AdminUsersQuery, PaidPlan, PremiumState } from '@mila/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from './api';
@@ -37,7 +37,8 @@ export function HomePage() {
       </ul>
       <h2>Premium</h2>
       <ul className="figures">
-        <Figure n={m.active} label="have premium" to="premium" />
+        <Figure n={m.active} label="have a paid plan" to="premium" />
+        <Figure n={m.super} label="of them Super Premium" to="premium/super" />
         <Figure n={m.ending} label="end within 7 days" to="premium/ending" />
         <Figure n={m.ended} label="ended or cancelled" to="premium/ended" />
         <Figure n={rupees(m.rupeesThisMonth)} label="recorded this month" />
@@ -48,7 +49,8 @@ export function HomePage() {
 
 // ---------------------------------------------------------------- lists
 const PREMIUM: Record<PremiumState, string> = { active: 'Premium', ended: 'Premium ended', cancelled: 'Premium cancelled', never: 'No premium' };
-export const PremiumTag = ({ p }: { p: { state: PremiumState } }) => <Tag tone={p.state === 'active' ? 'good' : p.state === 'never' ? undefined : 'warn'}>{PREMIUM[p.state]}</Tag>;
+const PLAN: Record<PaidPlan, string> = { premium: 'Premium', super_premium: 'Super Premium' };
+export const PremiumTag = ({ p }: { p: { state: PremiumState; plan: PaidPlan | null } }) => <Tag tone={p.state === 'active' ? 'good' : p.state === 'never' ? undefined : 'warn'}>{p.plan ? PLAN[p.plan] : PREMIUM[p.state]}</Tag>;
 
 function useUsers(f: Omit<AdminUsersQuery, 'cursor'>) {
   const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]));
@@ -116,28 +118,28 @@ export function PeoplePage({ status }: { status?: string }) {
   );
 }
 
-const TABS = [['active', 'Have premium'], ['ending', 'End within 7 days'], ['ended', 'Ended or cancelled'], ['never', 'Never had it']] as const;
+const TABS = [['active', 'Have a plan'], ['super', 'Super Premium'], ['ending', 'End within 7 days'], ['ended', 'Ended or cancelled'], ['never', 'Never had it']] as const;
 export function PremiumPage({ tab = 'active' }: { tab?: string }) {
   const on = TABS.find(([k]) => k === tab)?.[0] ?? 'active';
   const q = useUsers({ premium: on });
   return (
     <Page title="Premium">
-      <p className="note">The app can't take payments yet, and premium doesn't change anything in the app yet. Here you keep track of who paid you directly and who gets it free. Open a person to add time or cancel. When the time is over, premium ends by itself.</p>
+      <p className="note">Premium opens more filters and more calls a day, Super Premium opens all of them. The app can't take payments yet, so here you add time for people who paid you directly or get it free. Open a person to add time or cancel. When the time is over, they go back to Free by themselves. You can change the calls a day in Settings.</p>
       <div className="tabs">{TABS.map(([k, l]) => <Link key={k} to={`premium/${k}`} className={k === on ? 'on' : ''}>{l}</Link>)}</div>
-      <UserTable q={q} empty="Nobody is in this list." last={on === 'never' ? 'Joined' : 'Ends'} cell={(u) => (on === 'never' ? day(u.createdAt) : <>{day(u.premium.endsAt)}{on === 'ended' ? <> <PremiumTag p={u.premium} /></> : null}</>)} />
+      <UserTable q={q} empty="Nobody is in this list." last={on === 'never' ? 'Joined' : 'Ends'} cell={(u) => (on === 'never' ? day(u.createdAt) : <>{day(u.premium.endsAt)}{on === 'super' ? null : <> <PremiumTag p={u.premium} /></>}</>)} />
     </Page>
   );
 }
 
 // ---------------------------------------------------------------- one person's premium
 function GivePremium({ id, active }: { id: string; active: boolean }) {
-  const blank = () => ({ id: crypto.randomUUID(), kind: 'paid', days: '30', rupees: '', reference: '', reason: '' });
+  const blank = () => ({ id: crypto.randomUUID(), plan: 'premium', kind: 'paid', days: '30', rupees: '', reference: '', reason: '' });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const set = (k: keyof typeof f) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }) });
   const save = useChange(
     () => api(`users/${id}/premium`, {
-      id: f.id, days: Number(f.days), reason: f.reason.trim() || 'Payment received',
+      id: f.id, plan: f.plan, days: Number(f.days), reason: f.reason.trim() || 'Payment received',
       paid: f.kind === 'paid' ? { rupees: Number(f.rupees), reference: f.reference.trim() } : undefined,
     }),
     () => { setOpen(false); setF(blank()); },
@@ -145,12 +147,17 @@ function GivePremium({ id, active }: { id: string; active: boolean }) {
   if (!open) return <button type="button" onClick={() => setOpen(true)}>{active ? 'Add time' : 'Give premium'}</button>;
   return (
     <form className="reason" onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
+      <label>Plan
+        <select value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })}>
+          {Object.entries(PLAN).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </label>
       <fieldset>
         <legend className="hidden">Paid or free</legend>
         <label className="choice"><input type="radio" name="kind" checked={f.kind === 'paid'} onChange={() => setF({ ...f, kind: 'paid' })} />They paid</label>
         <label className="choice"><input type="radio" name="kind" checked={f.kind === 'free'} onChange={() => setF({ ...f, kind: 'free' })} />Free</label>
       </fieldset>
-      <label>Days<input type="number" min={1} max={366} required {...set('days')} />{active ? <small>Starts when their current time is over.</small> : null}</label>
+      <label>Days<input type="number" min={1} max={366} required {...set('days')} />{active ? <small>{f.plan === 'premium' ? 'Comes after the time they already have.' : 'Super Premium runs first. Premium days they still have come after it.'}</small> : null}</label>
       {f.kind === 'paid' ? (
         <>
           <label>Amount in rupees<input type="number" min={1} max={100000} step="0.01" required {...set('rupees')} /></label>
@@ -174,7 +181,8 @@ export function PersonPremium({ id, status }: { id: string; status: string }) {
   return (
     <section>
       <h2>Premium <PremiumTag p={p} /></h2>
-      {p.endsAt ? <p>{active ? 'Until' : 'Ended'} {day(p.endsAt)}</p> : null}
+      {p.superEndsAt && p.superEndsAt !== p.endsAt ? <p>Super Premium until {day(p.superEndsAt)}, then Premium until {day(p.endsAt)}</p>
+        : p.endsAt ? <p>{active ? 'Until' : 'Ended'} {day(p.endsAt)}</p> : null}
       <div className="actions">
         {['banned', 'deleted'].includes(status) ? null : <GivePremium id={id} active={active} />}
         {active ? <WithReason label="Cancel premium now" tone="bad" ask="Why? It ends at once, and this does not send any money back." run={(reason) => api(`users/${id}/premium/cancel`, { reason })} /> : null}
@@ -184,7 +192,7 @@ export function PersonPremium({ id, status }: { id: string; status: string }) {
           <h3>History</h3>
           <ul className="plain">{p.history.map((h) => (
             <li key={h.id}>
-              <strong>{h.kind === 'cancelled' ? 'Cancelled' : `${h.days} ${h.days === 1 ? 'day' : 'days'}, ${h.rupees === null ? 'free' : `paid ${rupees(h.rupees)}`}`}</strong>{h.reference ? ` (${h.reference})` : ''}
+              <strong>{h.kind === 'cancelled' ? 'Cancelled' : `${h.plan ? PLAN[h.plan] : ''}, ${h.days} ${h.days === 1 ? 'day' : 'days'}, ${h.rupees === null ? 'free' : `paid ${rupees(h.rupees)}`}`}</strong>{h.reference ? ` (${h.reference})` : ''}
               <br /><span className="muted">{when(h.createdAt)} by {h.by ?? 'staff'}: {h.note}</span>
             </li>
           ))}</ul>
