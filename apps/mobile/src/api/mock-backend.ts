@@ -11,6 +11,20 @@ export const MOCK_PHOTOS = {
   arjun: require('../../assets/mock/arjun.jpg'),
   kiran: require('../../assets/mock/kiran.jpg'),
   meera: require('../../assets/mock/meera.jpg'),
+  aparna: require('../../assets/mock/drawn/aparna.jpg'),
+  nimisha: require('../../assets/mock/drawn/nimisha.jpg'),
+  gayathri: require('../../assets/mock/drawn/gayathri.jpg'),
+  sneha: require('../../assets/mock/drawn/sneha.jpg'),
+  fathima: require('../../assets/mock/drawn/fathima.jpg'),
+  maria: require('../../assets/mock/drawn/maria.jpg'),
+  devika: require('../../assets/mock/drawn/devika.jpg'),
+  vishnu: require('../../assets/mock/drawn/vishnu.jpg'),
+  akhil: require('../../assets/mock/drawn/akhil.jpg'),
+  jithin: require('../../assets/mock/drawn/jithin.jpg'),
+  faisal: require('../../assets/mock/drawn/faisal.jpg'),
+  jose: require('../../assets/mock/drawn/jose.jpg'),
+  adarsh: require('../../assets/mock/drawn/adarsh.jpg'),
+  gokul: require('../../assets/mock/drawn/gokul.jpg'),
   hero: require('../../assets/mock/hero.jpg'),
 } as const;
 
@@ -20,7 +34,7 @@ const byLabel = (l: string) => INTERESTS.find((x) => x.label === l)!;
 const MY_INTERESTS = ['Trekking', 'Cinema', 'Music', 'Street food', 'Photography'].map(byLabel);
 
 type P = { id: keyof typeof MOCK_PHOTOS; name: string; age: number; city: string; intent: Card['intent']; tags: string[]; prompts: [string, string][]; answers: Record<string, string> };
-const PEOPLE: P[] = [
+export const PEOPLE: P[] = [
   { id: 'anjali', name: 'Anjali', age: 26, city: 'Kochi', intent: 'long_term', tags: ['Carnatic music', 'Trekking', 'Cinema'], prompts: [['A perfect Sunday', 'Filter coffee, Fort Kochi walks, and a book I keep pretending to finish.'], ['I get way too excited about', 'Old film songs nobody else remembers.']],
     answers: { sunday: 'drive', recharge: 'one', texting: 'daily', care: 'remember time', after_fight: 'talk', family: 'serious', beginning: 'friends', laugh: 'dry', language: 'manglish', late_talk: 'childhood', payday: 'trip', future: 'kerala', first_plan: 'chai', cinema: 'classics', music: 'old', outdoors: 'summit' } },
   { id: 'rahul', name: 'Rahul', age: 29, city: 'Thrissur', intent: 'long_term', tags: ['Football', 'Cooking', 'Music'], prompts: [['My most unpopular opinion', 'Puttu is better at dinner than at breakfast.'], ['We will get along if', 'You have a strong opinion on the best biryani in town.']],
@@ -33,9 +47,40 @@ const PEOPLE: P[] = [
     answers: { sunday: 'home', recharge: 'one', texting: 'when_needed', care: 'time', after_fight: 'talk', family: 'serious', beginning: 'dates', laugh: 'dialogues', language: 'malayalam', late_talk: 'ideas', payday: 'save', future: 'kerala', first_plan: 'chai', cinema: 'new_wave', food: 'dosa', sport: 'analyst' } },
   { id: 'meera', name: 'Meera', age: 24, city: 'Kozhikode', intent: 'figuring_it_out', tags: ['Poetry', 'Music', 'Street food'], prompts: [['The way to win me over', 'Send me a song and tell me why it reminds you of me.'], ['Currently learning', 'Kalaripayattu, badly.']],
     answers: { sunday: 'project', recharge: 'alone', texting: 'daily', care: 'words remember', after_fight: 'space', family: 'decided', beginning: 'friends', laugh: 'stories', language: 'english', late_talk: 'plans', payday: 'save', future: 'abroad', first_plan: 'do', music: 'indie', food: 'sweet', mind: 'book' } },
+  // Portraits drawn by apps/api/prisma/portraits.ts, so these fourteen show nobody real.
+  { id: 'aparna', name: 'Aparna', age: 27, city: 'Kochi', intent: 'long_term', tags: ['Cinema', 'Cooking', 'Travel'], prompts: [['A perfect Sunday', 'A matinee show, then trying to copy the biryani we had for lunch.'], ['Green flag', 'You are nice to the auto driver.']],
+    answers: { sunday: 'friends', recharge: 'few', texting: 'daily', care: 'food help', after_fight: 'talk', family: 'serious', beginning: 'dates', laugh: 'stories', language: 'manglish', late_talk: 'plans', payday: 'treat', future: 'kerala', first_plan: 'eat', cinema: 'mass', outdoors: 'planned', food: 'cook' } },
+  { id: 'nimisha', name: 'Nimisha', age: 25, city: 'Thrissur', intent: 'friendship_first', tags: ['Dance', 'Music', 'Street food'], prompts: [['I get way too excited about', 'Pooram season. I start counting days in January.'], ['My most unpopular opinion', 'Pineapple belongs in payasam.']],
+    answers: { sunday: 'family', recharge: 'crowd', texting: 'all_day', care: 'time words', after_fight: 'joke', family: 'serious', beginning: 'friends', laugh: 'silly', language: 'malayalam', late_talk: 'childhood', payday: 'want', future: 'kerala', first_plan: 'group', music: 'loud', food: 'sweet' } },
+  { id: 'gayathri', name: 'Gayathri', age: 29, city: 'Thiruvananthapuram', intent: 'long_term', tags: ['Carnatic music', 'Poetry', 'Photography'], prompts: [['A perfect Sunday', 'Kovalam at six in the morning, before anyone else is awake.'], ['Green flag', 'You can sit in silence without reaching for your phone.']],
+    answers: { sunday: 'home', recharge: 'alone', texting: 'when_needed', care: 'remember words', after_fight: 'space', family: 'early', beginning: 'friends', laugh: 'dry', language: 'malayalam', late_talk: 'ideas', payday: 'save', future: 'kerala', first_plan: 'chai', music: 'classical', outdoors: 'slow', mind: 'book' } },
+  { id: 'sneha', name: 'Sneha', age: 24, city: 'Kochi', intent: 'figuring_it_out', tags: ['Travel', 'Football', 'Photography'], prompts: [['My most unpopular opinion', 'The bus is the best way to see Kerala.'], ['I get way too excited about', 'ISL match days at Kaloor.']],
+    answers: { sunday: 'drive', recharge: 'crowd', texting: 'daily', care: 'time help', after_fight: 'joke', family: 'decided', beginning: 'instant', laugh: 'silly', language: 'english', late_talk: 'nothing', payday: 'trip', future: 'abroad', first_plan: 'do', outdoors: 'go', sport: 'player' } },
+  { id: 'fathima', name: 'Fathima', age: 26, city: 'Kozhikode', intent: 'long_term', tags: ['Cooking', 'Street food', 'Board games'], prompts: [['Green flag', 'You ask for seconds.'], ['A perfect Sunday', 'Halwa from SM Street and an evening at Beypore.']],
+    answers: { sunday: 'family', recharge: 'few', texting: 'call', care: 'food time', after_fight: 'talk', family: 'early', beginning: 'dates', laugh: 'stories', language: 'malayalam', late_talk: 'childhood', payday: 'treat', future: 'india', first_plan: 'eat', food: 'cook', mind: 'game' } },
+  { id: 'maria', name: 'Maria', age: 28, city: 'Kochi', intent: 'long_term', tags: ['Trekking', 'Music', 'Board games'], prompts: [['I get way too excited about', "Finding a trail that isn't on the map yet."], ['My most unpopular opinion', 'Monsoon is the best season for a trek.']],
+    answers: { sunday: 'drive', recharge: 'one', texting: 'when_needed', care: 'help remember', after_fight: 'talk', family: 'serious', beginning: 'friends', laugh: 'dry', language: 'english', late_talk: 'ideas', payday: 'trip', future: 'india', first_plan: 'do', music: 'indie', outdoors: 'summit', mind: 'debate' } },
+  { id: 'devika', name: 'Devika', age: 23, city: 'Thrissur', intent: 'figuring_it_out', tags: ['Cinema', 'Poetry', 'Cricket'], prompts: [['A perfect Sunday', 'Three films, one blanket, no plans.'], ['Green flag', 'You remember the small things I said once.']],
+    answers: { sunday: 'home', recharge: 'alone', texting: 'all_day', care: 'remember words', after_fight: 'quiet', family: 'decided', beginning: 'friends', laugh: 'dialogues', language: 'manglish', late_talk: 'childhood', payday: 'want', future: 'undecided', first_plan: 'chai', cinema: 'world', sport: 'snacks', mind: 'book' } },
+  { id: 'vishnu', name: 'Vishnu', age: 28, city: 'Kozhikode', intent: 'long_term', tags: ['Football', 'Street food', 'Music'], prompts: [['My most unpopular opinion', 'Kozhikode biryani, and I will not be taking questions.'], ['I get way too excited about', 'Sevens football under floodlights.']],
+    answers: { sunday: 'friends', recharge: 'crowd', texting: 'all_day', care: 'time food', after_fight: 'joke', family: 'serious', beginning: 'instant', laugh: 'silly', language: 'manglish', late_talk: 'nothing', payday: 'want', future: 'kerala', first_plan: 'group', music: 'loud', food: 'thattukada', sport: 'player' } },
+  { id: 'akhil', name: 'Akhil', age: 26, city: 'Kochi', intent: 'figuring_it_out', tags: ['Music', 'Cinema', 'Travel'], prompts: [['A perfect Sunday', 'Guitar, rain and nowhere to be.'], ['Green flag', 'You have a playlist for everything.']],
+    answers: { sunday: 'home', recharge: 'alone', texting: 'daily', care: 'words remember', after_fight: 'space', family: 'decided', beginning: 'friends', laugh: 'stories', language: 'manglish', late_talk: 'childhood', payday: 'want', future: 'undecided', first_plan: 'chai', cinema: 'world', music: 'indie', outdoors: 'slow' } },
+  { id: 'jithin', name: 'Jithin', age: 30, city: 'Thiruvananthapuram', intent: 'long_term', tags: ['Cooking', 'Travel', 'Board games'], prompts: [['I get way too excited about', 'A new knife and a whole karimeen.'], ['My most unpopular opinion', 'Recipes are only suggestions.']],
+    answers: { sunday: 'project', recharge: 'few', texting: 'when_needed', care: 'food help', after_fight: 'talk', family: 'early', beginning: 'dates', laugh: 'dry', language: 'english', late_talk: 'plans', payday: 'treat', future: 'india', first_plan: 'eat', food: 'cook', outdoors: 'planned', mind: 'idea' } },
+  { id: 'faisal', name: 'Faisal', age: 27, city: 'Kozhikode', intent: 'friendship_first', tags: ['Photography', 'Street food', 'Travel'], prompts: [['A perfect Sunday', 'Chasing the last light at Kappad beach.'], ['Green flag', 'You stop to look at the sky.']],
+    answers: { sunday: 'drive', recharge: 'one', texting: 'daily', care: 'remember time', after_fight: 'quiet', family: 'serious', beginning: 'friends', laugh: 'stories', language: 'malayalam', late_talk: 'childhood', payday: 'trip', future: 'abroad', first_plan: 'chai', food: 'sweet', outdoors: 'slow' } },
+  { id: 'jose', name: 'Jose', age: 29, city: 'Kochi', intent: 'long_term', tags: ['Cricket', 'Cooking', 'Cinema'], prompts: [['My most unpopular opinion', 'Beef fry tastes better the next day.'], ['A perfect Sunday', 'Family lunch that ends around dinner.']],
+    answers: { sunday: 'friends', recharge: 'few', texting: 'all_day', care: 'food words', after_fight: 'talk', family: 'early', beginning: 'instant', laugh: 'silly', language: 'manglish', late_talk: 'nothing', payday: 'save', future: 'india', first_plan: 'eat', cinema: 'mass', food: 'cook', sport: 'snacks' } },
+  { id: 'adarsh', name: 'Adarsh', age: 25, city: 'Thrissur', intent: 'figuring_it_out', tags: ['Trekking', 'Football', 'Photography'], prompts: [['I get way too excited about', 'Clouds below me instead of above.'], ['Green flag', 'You pack light and laugh when it rains.']],
+    answers: { sunday: 'friends', recharge: 'crowd', texting: 'daily', care: 'time words', after_fight: 'joke', family: 'decided', beginning: 'instant', laugh: 'silly', language: 'manglish', late_talk: 'nothing', payday: 'want', future: 'india', first_plan: 'group', outdoors: 'summit', sport: 'player' } },
+  { id: 'gokul', name: 'Gokul', age: 28, city: 'Kochi', intent: 'long_term', tags: ['Carnatic music', 'Poetry', 'Board games'], prompts: [['A perfect Sunday', 'A slow breakfast, a long book and a kacheri in the evening.'], ['My most unpopular opinion', 'Voice notes are better than texts.']],
+    answers: { sunday: 'project', recharge: 'alone', texting: 'call', care: 'words time', after_fight: 'quiet', family: 'serious', beginning: 'friends', laugh: 'stories', language: 'malayalam', late_talk: 'ideas', payday: 'save', future: 'kerala', first_plan: 'chai', music: 'classical', mind: 'book' } },
 ];
-/** Two people without the badge, so the demo shows both. */
-const UNVERIFIED = new Set(['meera', 'rahul']);
+/** A few people without the badge, so the demo shows both. */
+const UNVERIFIED = new Set(['meera', 'rahul', 'sneha', 'devika', 'akhil', 'adarsh']);
+/** People who already liked you: liking them back is a match. The first card of the day always is. */
+const LIKES_YOU = new Set(['divya', 'kiran', 'gayathri', 'maria', 'fathima', 'vishnu', 'jithin', 'faisal']);
 const now = () => new Date().toISOString();
 const CITIES = ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur'];
 const PROMPTS = ['A perfect Sunday', 'I get way too excited about', 'My most unpopular opinion', 'Green flag'];
@@ -43,7 +88,8 @@ const PROMPTS = ['A perfect Sunday', 'I get way too excited about', 'My most unp
 const uid = (p: string) => `00000000-0000-7000-8000-${[...p].map((ch) => ch.charCodeAt(0).toString(16)).join('').padEnd(12, '0').slice(0, 12)}`;
 const person = (id: string) => PEOPLE.find((p) => uid(p.id) === id || p.id === id)!;
 const profileOf = (p: P): MatchProfile => ({ answers: Object.fromEntries(Object.entries(p.answers).map(([k, v]) => [k, v.split(' ')])), priorities: [] });
-const isWoman = (p: P) => ['anjali', 'divya', 'meera'].includes(p.id);
+const WOMEN = new Set(['anjali', 'divya', 'meera', 'aparna', 'nimisha', 'gayathri', 'sneha', 'fathima', 'maria', 'devika']);
+const isWoman = (p: P) => WOMEN.has(p.id);
 /** Welcome sets this: Create Account walks through the whole sign-up, Sign In opens a finished account. */
 export const demo = { signUp: false };
 const DEMO_ANSWERS: Answers = { sunday: ['drive'], recharge: ['few'], care: ['food', 'remember'], laugh: ['dialogues'], language: ['manglish'], future: ['kerala'], late_talk: ['nothing'], outdoors: ['go'], cinema: ['classics'] };
@@ -222,7 +268,7 @@ export const mockBackend: Backend = {
     const p = person(targetId);
     state.feed = state.feed.filter((x) => x !== p.id);
     state.lastSwipe = p.id;
-    const matched = action === 'like' && p.id === state.firstPick;
+    const matched = action === 'like' && (p.id === state.firstPick || LIKES_YOU.has(p.id));
     return { matched, matchId: matched ? addMatch(p.id, 'swipe') : null, remaining: 20 - state.swipesUsed };
   },
   async undo() {
