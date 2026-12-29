@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ModAction, UserRole } from './enums';
+import { UserRole, type ModAction } from './enums';
 import { SELFIE_REJECT_REASONS } from './photo-check';
 import { phoneE164 } from './schemas';
 
@@ -44,6 +44,45 @@ export const adminAppealSchema = z.object({ decision: z.enum(['upheld', 'overtur
 export const adminGrievanceSchema = z.object({ response: z.string().trim().min(10).max(2000) });
 export const adminConfigSchema = z.object({ value: z.union([z.boolean(), z.number()]) });
 
+const totp = z.string().regex(/^\d{6}$/);
+const staffRole = z.enum(UserRole).exclude(['user']);
+/** Every change to staff needs a fresh authenticator code, so a stolen or unattended session can't make new admins. */
+export const adminStaffCreateSchema = z.object({
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{2,40}$/, 'Use 2 to 40 letters, digits, dots or dashes'),
+  role: staffRole,
+  code: totp,
+});
+export const adminStaffChangeSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('role'), role: staffRole, code: totp }),
+  /** New temporary password. Also lets someone back in who was switched off. */
+  z.object({ action: z.literal('reset'), code: totp }),
+  z.object({ action: z.literal('disable'), code: totp }),
+]);
+export const ADMIN_USER_FILTERS = ['active', 'unfinished', 'limited', 'banned', 'deleted'] as const;
+export const ADMIN_PREMIUM_FILTERS = ['active', 'ending', 'ended', 'never'] as const;
+export const adminUsersQuerySchema = z.object({
+  q: z.string().trim().max(20).optional(),
+  status: z.enum(ADMIN_USER_FILTERS).optional(),
+  premium: z.enum(ADMIN_PREMIUM_FILTERS).optional(),
+  city: z.coerce.number().int().positive().max(1_000_000).optional(),
+  cursor: z.coerce.number().int().min(0).max(10_000_000).optional(),
+});
+export const adminPremiumSchema = z.object({
+  /** Made by the browser, so a double tap adds the time once. */
+  id: z.uuid(),
+  days: z.number().int().min(1).max(366),
+  /** Money that already arrived outside the app. Without it, the time is free. */
+  paid: z.object({
+    rupees: z.number().min(1).max(100_000).refine((r) => Math.abs(r * 100 - Math.round(r * 100)) < 1e-6, 'Use at most two decimals'),
+    reference: z.string().trim().min(2).max(80),
+  }).optional(),
+  reason,
+});
+
+export type AdminStaffCreateInput = z.infer<typeof adminStaffCreateSchema>;
+export type AdminStaffChangeInput = z.infer<typeof adminStaffChangeSchema>;
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export type AdminPremiumInput = z.infer<typeof adminPremiumSchema>;
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type AdminActionInput = z.infer<typeof adminActionSchema>;
 export type AdminResolveInput = z.infer<typeof adminResolveSchema>;
@@ -157,4 +196,42 @@ export interface AdminAuditRow {
   targetId: string | null;
   meta: unknown;
   createdAt: string;
+}
+export interface AdminStaffRow {
+  id: string;
+  username: string;
+  role: StaffRole;
+  /** invited: has not finished the first sign-in. */
+  status: 'active' | 'invited' | 'disabled';
+  createdAt: string;
+  lastSignInAt: string | null;
+  you: boolean;
+}
+export type PremiumState = 'active' | 'ended' | 'cancelled' | 'never';
+export interface AdminUserRow {
+  userId: string;
+  firstName: string | null;
+  age: number | null;
+  city: string | null;
+  status: string;
+  liveRestricted: boolean;
+  /** Finished sign-up, so other people can see them. */
+  finished: boolean;
+  createdAt: string;
+  lastActiveAt: string | null;
+  premium: { state: PremiumState; endsAt: string | null };
+}
+export interface AdminUsersDto extends AdminPage<AdminUserRow> {
+  total: number;
+}
+export interface AdminPremiumDto {
+  state: PremiumState;
+  endsAt: string | null;
+  history: { id: string; kind: 'paid' | 'free' | 'cancelled'; days: number | null; rupees: number | null; reference: string | null; note: string; by: string | null; createdAt: string }[];
+}
+export interface AdminStatsDto {
+  people: { total: number; finished: number; newToday: number; newThisWeek: number; activeToday: number; activeThisWeek: number; restricted: number; banned: number };
+  /** The last 7 days. */
+  week: { matches: number; audio: number; chats: number };
+  premium: { active: number; ending: number; ended: number; rupeesThisMonth: number };
 }

@@ -13,7 +13,7 @@ describe('database constraints and idempotency', () => {
   it('keeps every raw-SQL index and constraint (Prisma would silently drop them)', async () => {
     const idx = await ctx.prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE schemaname = 'public'`;
     const names = idx.map((i) => i.indexname);
-    for (const n of ['live_participants_one_active', 'matches_one_active_pair', 'swipes_reciprocal_like', 'age_verifications_one_final', 'legal_documents_one_current', 'profile_photos_user_position_key']) {
+    for (const n of ['live_participants_one_active', 'matches_one_active_pair', 'swipes_reciprocal_like', 'age_verifications_one_final', 'legal_documents_one_current', 'profile_photos_user_position_key', 'membership_entries_reference_once']) {
       expect(names).toContain(n);
     }
   });

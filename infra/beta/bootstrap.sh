@@ -103,7 +103,7 @@ docker compose up -d --remove-orphans
 if [ -n "${MILA_ADMIN_PASSWORD:-}" ]; then
   STAFF="$(docker compose run --rm tooling pnpm -s staff list 2>&1)"
   if ! grep -q '^admin  ' <<<"$STAFF"; then
-    STAFF_PASSWORD="$MILA_ADMIN_PASSWORD" docker compose run --rm -e STAFF_PASSWORD tooling pnpm -s staff create admin admin
+    STAFF_PASSWORD="$MILA_ADMIN_PASSWORD" docker compose run --rm -e STAFF_PASSWORD tooling pnpm -s staff create admin super_admin
   fi
 fi
 docker image prune -f >/dev/null

@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
-  ageFromBirthDate, APP_CONFIG_DEFAULTS,
-  type AdminAppealRow, type AdminAuditRow, type AdminConfigRow, type AdminGrievanceRow, type AdminOverviewDto, type AdminPage, type AdminPhotoRow, type AdminReportDto, type AdminReportRow, type AdminSelfieRow, type AdminUserDto,
+  ageFromBirthDate, APP_CONFIG_DEFAULTS, istDate,
+  type AdminAppealRow, type AdminAuditRow, type AdminConfigRow, type AdminGrievanceRow, type AdminOverviewDto, type AdminPage, type AdminPhotoRow, type AdminReportDto, type AdminReportRow, type AdminSelfieRow, type AdminStatsDto, type AdminUserDto, type AdminUsersDto, type AdminUsersQuery,
 } from '@mila/shared';
 import { notFound } from '../../common/errors';
 import { PrismaService } from '../../infra/prisma.service';
 import { StorageService } from '../../infra/storage.service';
 import { PhotoCheckService } from '../photo-check/photo-check.service';
+import { premiumState } from './premium.service';
 
 const PAGE = 50;
+const DAY = 86400_000;
+const ENDING_DAYS = 7;
+const LIMITED: Prisma.UserWhereInput = { OR: [{ status: 'restricted' }, { status: { in: ['active', 'paused'] }, liveRestricted: true }] };
 const OPEN = ['open', 'in_review'] as const;
 
 /** Everything the console reads. No answer here contains a phone number or a birth date. */
@@ -99,6 +103,76 @@ export class AdminQueries {
       prompts: u.prompts.map((p) => ({ question: p.prompt.text, answer: p.answer })),
       reports: u.reportsReceived.map((r) => ({ id: r.id, reason: r.reason, context: r.context, status: r.status, createdAt: r.createdAt.toISOString() })),
       actions: actions.map((a) => ({ id: a.id, action: a.action, reason: a.reason, by: by(a.moderatorId), expiresAt: a.expiresAt?.toISOString() ?? null, createdAt: a.createdAt.toISOString() })),
+    };
+  }
+
+  async users(f: AdminUsersQuery): Promise<AdminUsersDto> {
+    const now = new Date();
+    const soon = new Date(now.getTime() + ENDING_DAYS * DAY);
+    const status: Record<NonNullable<AdminUsersQuery['status']>, Prisma.UserWhereInput> = {
+      active: { status: 'active', liveRestricted: false, profile: { completedAt: { not: null } } },
+      unfinished: { status: { in: ['active', 'paused'] }, OR: [{ profile: null }, { profile: { completedAt: null } }] },
+      limited: LIMITED, banned: { status: 'banned' }, deleted: { status: 'deleted' },
+    };
+    const premium: Record<NonNullable<AdminUsersQuery['premium']>, Prisma.UserWhereInput> = {
+      active: { membership: { endsAt: { gt: now } } }, ending: { membership: { endsAt: { gt: now, lte: soon } } },
+      ended: { membership: { endsAt: { lte: now } } }, never: { membership: null, status: { notIn: ['banned', 'deleted'] } },
+    };
+    const where: Prisma.UserWhereInput = {
+      AND: [
+        f.status ? status[f.status] : { status: { not: 'deleted' } },
+        f.premium ? premium[f.premium] : {},
+        f.q ? { profile: { firstName: { startsWith: f.q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } } } : {},
+        f.city ? { profile: { cityId: f.city } } : {},
+      ],
+    };
+    const offset = f.cursor ?? 0;
+    const byEnd = f.premium && f.premium !== 'never';
+    const [total, rows] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where, include: { profile: { include: { city: true } }, membership: true }, skip: offset, take: PAGE + 1,
+        orderBy: byEnd ? [{ membership: { endsAt: f.premium === 'ended' ? 'desc' : 'asc' } }, { id: 'desc' }] : [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    ]);
+    return {
+      total,
+      items: rows.slice(0, PAGE).map((u) => ({
+        userId: u.id, firstName: u.profile?.firstName ?? null, age: u.profile?.birthDate ? ageFromBirthDate(u.profile.birthDate.toISOString().slice(0, 10)) : null,
+        city: u.profile?.city?.name ?? null, status: u.status, liveRestricted: u.liveRestricted, finished: !!u.profile?.completedAt,
+        createdAt: u.createdAt.toISOString(), lastActiveAt: u.lastActiveAt?.toISOString() ?? null,
+        premium: { state: premiumState(u.membership, now), endsAt: u.membership?.endsAt.toISOString() ?? null },
+      })),
+      nextCursor: rows.length > PAGE ? String(offset + PAGE) : null,
+    };
+  }
+
+  cities() {
+    return this.prisma.city.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  }
+
+  async stats(now = new Date()): Promise<AdminStatsDto> {
+    const today = new Date(`${istDate(now)}T00:00:00+05:30`);
+    const month = new Date(`${istDate(now).slice(0, 7)}-01T00:00:00+05:30`);
+    const week = new Date(now.getTime() - 7 * DAY);
+    const soon = new Date(now.getTime() + ENDING_DAYS * DAY);
+    const here: Prisma.UserWhereInput = { status: { not: 'deleted' } };
+    const people = (w: Prisma.UserWhereInput) => this.prisma.user.count({ where: { AND: [here, w] } });
+    const live = (mode: 'audio' | 'chat') => this.prisma.liveSession.count({ where: { mode, startedAt: { gte: week } } });
+    const members = (endsAt: Prisma.DateTimeFilter) => this.prisma.membership.count({ where: { endsAt } });
+    const [total, finished, newToday, newThisWeek, activeToday, activeThisWeek, restricted, banned] = await Promise.all([
+      people({}), people({ profile: { completedAt: { not: null } } }), people({ createdAt: { gte: today } }), people({ createdAt: { gte: week } }),
+      people({ lastActiveAt: { gte: today } }), people({ lastActiveAt: { gte: week } }), people(LIMITED), people({ status: 'banned' }),
+    ]);
+    const [matches, audio, chats, active, ending, ended, paid] = await Promise.all([
+      this.prisma.match.count({ where: { createdAt: { gte: week } } }), live('audio'), live('chat'),
+      members({ gt: now }), members({ gt: now, lte: soon }), members({ lte: now }),
+      this.prisma.membershipEntry.aggregate({ where: { kind: 'paid', createdAt: { gte: month } }, _sum: { amountPaise: true } }),
+    ]);
+    return {
+      people: { total, finished, newToday, newThisWeek, activeToday, activeThisWeek, restricted, banned },
+      week: { matches, audio, chats },
+      premium: { active, ending, ended, rupeesThisMonth: (paid._sum.amountPaise ?? 0) / 100 },
     };
   }
 

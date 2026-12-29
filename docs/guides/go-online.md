@@ -73,6 +73,9 @@ two-phone call the same day, use new accounts.
 2. Sign in as `admin` with the password you typed in step 2, and leave the code empty.
 3. Add MILA to an authenticator app such as Google Authenticator, type the code it shows, and choose your own password.
 
+A new server makes you the super admin, who adds other staff under **Staff**. On a server from before that existed, run
+`pnpm staff role admin super_admin` (see below for how to run it).
+
 To see a case, report someone in the app: the report appears under **Reports**.
 
 ## Running the server
@@ -85,7 +88,7 @@ cd /opt/mila/infra/beta
 sudo docker compose stop bots-audio bots-chat        # optional: turn the bots off ("start" brings them back)
 sudo docker compose ps                               # what is running
 sudo tail -50 /var/log/mila-setup.log                # how the installation went
-sudo docker compose run --rm tooling pnpm staff list # who can use the admin website; also: create, reset, disable
+sudo docker compose run --rm tooling pnpm staff list # who can use the admin website; also: create, role, reset, disable
 sudo bash bootstrap.sh                               # update to the newest code; keeps data and secrets
 ```
 

@@ -25,6 +25,7 @@ enum UserRole {
   user
   moderator
   admin
+  super_admin
   @@map("user_role")
 }
 
@@ -220,6 +221,7 @@ model User {
   exports         DataExport[]
   matchAnswers    MatchAnswer[]
   privateConsent  PrivateAnswerConsent?
+  membership      Membership?
 
   @@index([status, lastActiveAt(sort: Desc)])
   @@map("users")
@@ -776,7 +778,7 @@ model DataExport {
 // ---------------------------------------------------------------- staff
 
 /// People who work in the admin console. Separate from app users, so a dating profile never carries staff rights.
-/// SQL adds: role is moderator or admin.
+/// SQL adds: role is never plain user.
 model StaffAccount {
   id                 String         @id @db.Uuid
   username           String         @unique @db.VarChar(40)
@@ -804,6 +806,41 @@ model StaffSession {
 
   @@index([staffId])
   @@map("staff_sessions")
+}
+
+// ---------------------------------------------------------------- premium
+
+/// Someone's premium time. No row: they never had it. Premium is on while ends_at is in the future.
+model Membership {
+  userId      String            @id @map("user_id") @db.Uuid
+  endsAt      DateTime          @map("ends_at") @db.Timestamptz(6)
+  /// Set when staff ended it early. Cleared when they get new time.
+  cancelledAt DateTime?         @map("cancelled_at") @db.Timestamptz(6)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  entries     MembershipEntry[]
+
+  @@index([endsAt])
+  @@map("memberships")
+}
+
+/// One payment, free time or cancellation. Never changed or deleted: it is the payment record.
+/// SQL adds: the shape of each kind, and one use per payment reference (any letter case).
+model MembershipEntry {
+  id          String     @id @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  kind        String     @db.VarChar(10)
+  days        Int?       @db.SmallInt
+  amountPaise Int?       @map("amount_paise")
+  reference   String?    @db.VarChar(80)
+  note        String     @db.VarChar(500)
+  addedBy     String     @map("added_by") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  membership  Membership @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("membership_entries")
 }
 
 // ---------------------------------------------------------------- platform

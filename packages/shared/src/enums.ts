@@ -1,6 +1,6 @@
 // Enums mirror DATABASE.md §2. Keep the Prisma schema in sync.
 export const UserStatus = ['active', 'paused', 'restricted', 'banned', 'deleted'] as const;
-export const UserRole = ['user', 'moderator', 'admin'] as const;
+export const UserRole = ['user', 'moderator', 'admin', 'super_admin'] as const;
 export const Gender = ['man', 'woman', 'non_binary'] as const;
 export const Intent = ['long_term', 'figuring_it_out', 'friendship_first'] as const;
 export const AgeCheckStatus = ['pending', 'passed', 'failed', 'manual_review'] as const;

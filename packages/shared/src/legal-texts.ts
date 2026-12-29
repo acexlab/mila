@@ -151,7 +151,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
   },
   "privacy": {
     "title": "Privacy Notice",
-    "version": "2026-12-25",
+    "version": "2026-12-29",
     "draft": true,
     "sections": [
       {
@@ -175,6 +175,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Only if you ask for the blue check and agree to it separately: a selfie in a pose we choose. Our staff compare it with your profile photos by eye. We use no face recognition, and we send it to no other company for checking. MILA works without it.",
               "Your preferences: the genders, ages, cities and intentions you want to see. These can suggest your sexual orientation, so we use them only to choose whom to show you, and never show them to anyone.",
               "What you do in MILA: likes and passes, matches, messages, random chat lines, your choices after a call or chat, blocks and reports.",
+              "If you have premium: when it started and ends, what you paid, and the payment reference.",
               "Technical data: device type, sign-in times, IP address, and a code that lets us send notifications to your phone."
             ]
           },
@@ -237,13 +238,14 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "The result and date of a selfie check: until you remove it or delete your account.",
               "Passes in Discover: 30 days.",
               "Matches and messages: until your account is deleted.",
+              "Premium payments: as long as tax and accounting law requires, also after you delete your account.",
               "Sign-in codes: 24 hours.",
               "Files you asked for with Download my data: 24 hours.",
               "Security logs, which can include an IP address: at least one year, as Indian law requires."
             ]
           },
           {
-            "p": "When you delete your account, your profile disappears at once, and any selfie is deleted. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints and security logs under a code instead of your phone number, to protect others and meet legal duties."
+            "p": "When you delete your account, your profile disappears at once, and any selfie is deleted. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints, premium payment records and security logs under a code instead of your phone number, to protect others and meet legal duties."
           }
         ]
       },

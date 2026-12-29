@@ -118,7 +118,10 @@ jobs:
           docker rm -f bare
       - name: It starts within 1 GB
         run: |
-          docker run -d --name one -m 1g -p 8080:8080 -e TEST_LOGIN_CODE=135790 -e PUBLIC_DOMAIN=localhost -e MEDIA_HOST=127.0.0.1 -e MEDIA_PORT=31105 mila-one:local
+          export ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          docker run -d --name one -m 1g -p 8080:8080 -e TEST_LOGIN_CODE=135790 -e ADMIN_PASSWORD -e PUBLIC_DOMAIN=localhost -e MEDIA_HOST=127.0.0.1 -e MEDIA_PORT=31105 mila-one:local
           curl -fsS --retry 40 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/v1/health || { docker logs one; exit 1; }
           curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:8080/admin/ | grep -q 'MILA admin'
+          docker exec -e ADMIN_PASSWORD one node -e "fetch('http://127.0.0.1:3000/v1/admin/login',{method:'POST',headers:{'content-type':'application/json','x-mila-admin':'1'},body:JSON.stringify({username:'admin',password:process.env.ADMIN_PASSWORD})}).then(r=>r.json()).then(r=>process.exit(r.step==='enroll'?0:1))"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/v1/livekit/webhook)" = 404

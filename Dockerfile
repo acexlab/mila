@@ -28,6 +28,13 @@ COPY apps/mobile ./apps/mobile
 ENV EXPO_PUBLIC_MOCK=0 EXPO_PUBLIC_API_URL= EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 CI=1
 RUN cd apps/mobile && npx expo export --platform web --output-dir /web
 
+# The admin website, served by the API at /admin/.
+FROM node AS admin
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json ./
+COPY packages/shared ./packages/shared
+COPY apps/admin ./apps/admin
+RUN pnpm install --frozen-lockfile --filter "@mila/admin..." && pnpm --filter @mila/admin build
+
 FROM postgres:16-bookworm
 RUN useradd --system --no-create-home mila
 COPY --from=redis:7-bookworm /usr/local/bin/redis-server /usr/local/bin/redis-server
@@ -36,6 +43,7 @@ COPY --from=livekit/livekit-server:v1.14.1 /livekit-server /usr/local/bin/liveki
 COPY --from=caddy:2.11.9 /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=api /repo /app
 COPY --from=web /web /srv/web
+COPY --from=admin /repo/apps/admin/dist /srv/admin
 COPY apps/mobile/assets/mock /srv/seed-photos
 COPY infra/one /srv/one
 RUN caddy validate --config /srv/one/Caddyfile --adapter caddyfile

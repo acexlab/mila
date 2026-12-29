@@ -34,6 +34,15 @@ The server holds fake people only. Never invite real users to it.
 
 Stay on the call for the full minute to reach "Keep in touch?". Leaving early ends it without a decision, as designed.
 
+## Open the admin panel
+
+1. In Railway, add a variable `ADMIN_PASSWORD` with at least 12 characters, and deploy.
+2. Open the same address with `/admin/` at the end. Sign in as `admin` with that password and leave the code empty.
+3. Add MILA to an authenticator app such as Google Authenticator, type the code it shows, and choose your own password.
+
+You are the **super admin**: you see everything and add other staff under **Staff**. The variable does nothing after
+that, so you can delete it. Without a volume (see below), a new deploy also forgets the staff accounts.
+
 ## Good to know
 
 - **Cost:** the trial credit lasts up to 30 days. After that the service stops or moves to Railway's small free plan;
