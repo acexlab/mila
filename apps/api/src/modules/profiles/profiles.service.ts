@@ -13,6 +13,7 @@ import { UsageService } from '../../infra/usage.service';
 import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { PhotoMapper } from '../photos/photo-mapper';
 import { CompletionService } from './completion.service';
+import { noticeFor } from '../safety/restrictions';
 
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -76,6 +77,7 @@ export class ProfilesService {
         : null,
       consentsCurrent: docs.every((d) => u.consents.some((c) => c.doc === d && c.version === LEGAL_VERSIONS[d])),
       missing,
+      notice: await noticeFor(this.prisma, u),
       limits: await this.usage.limits(userId),
     };
   }
@@ -200,7 +202,8 @@ export class ProfilesService {
     return { paused };
   }
 
-  async addPushToken(userId: string, token: string, platform: 'ios' | 'android' | 'web') {
-    await this.prisma.pushToken.upsert({ where: { token }, create: { id: newId(), userId, token, platform }, update: { userId, platform } });
+  async addPushToken(u: { id: string; sessionFamilyId: string }, token: string, platform: 'ios' | 'android' | 'web') {
+    const owner = { userId: u.id, familyId: u.sessionFamilyId, platform };
+    await this.prisma.pushToken.upsert({ where: { token }, create: { id: newId(), token, ...owner }, update: owner });
   }
 }

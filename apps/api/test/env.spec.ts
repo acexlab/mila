@@ -19,6 +19,30 @@ describe('environment rules', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production', LIVEKIT_API_SECRET: 'secret' })).toThrow(/OTP provider is not allowed/);
     expect(() => loadEnv({ ...base, NODE_ENV: 'staging', TEST_LOGIN_CODE: '482913', LIVEKIT_API_SECRET: 'secret' })).toThrow(/LIVEKIT_API_SECRET/);
   });
+
+  it('reads the block that the Firebase console shows, however it was pasted', () => {
+    const pasted = `// Import the functions you need
+const firebaseConfig = {
+  apiKey: “AIzaSyA-1_b”,
+  authDomain: "mila-1.firebaseapp.com",
+  projectId: 'mila-1',
+  storageBucket: "mila-1.firebasestorage.app",
+  messagingSenderId: "123",
+  appId: "1:123:web:abc"
+};`;
+    const want = { apiKey: 'AIzaSyA-1_b', authDomain: 'mila-1.firebaseapp.com', projectId: 'mila-1', appId: '1:123:web:abc' };
+    const env = loadEnv({ ...base, NODE_ENV: 'staging', TEST_LOGIN_CODE: '482913', AUTH_PROVIDERS: 'otp,firebase', FIREBASE_WEB_CONFIG: pasted });
+    expect(env.FIREBASE_WEB_CONFIG).toEqual(want);
+    expect(env.FIREBASE_PROJECT_ID).toBe('mila-1');
+    expect(loadEnv({ ...base, FIREBASE_WEB_CONFIG: JSON.stringify(want) }).FIREBASE_WEB_CONFIG).toEqual(want);
+    expect(() => loadEnv({ ...base, FIREBASE_WEB_CONFIG: 'apiKey: "x"' })).toThrow(/whole firebaseConfig block/);
+    expect(() => loadEnv({ ...base, FIREBASE_WEB_CONFIG: `${pasted}\n"private_key": "-----BEGIN PRIVATE KEY-----"` })).toThrow(/private key/);
+  });
+  it('the Firebase emulator, which accepts forged sign-ins, cannot run online', () => {
+    const on = { ...base, FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099', TEST_LOGIN_CODE: '482913' };
+    expect(() => loadEnv({ ...on, NODE_ENV: 'staging' })).toThrow(/EMULATOR/);
+    expect(() => loadEnv({ ...base, FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099', NODE_ENV: 'production' })).toThrow(/EMULATOR/);
+  });
   it('production refuses selfie checks that approve themselves', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production', TEST_SELFIE_REVIEW: 'true' })).toThrow(/TEST_SELFIE_REVIEW/);
     expect(loadEnv(base).TEST_SELFIE_REVIEW).toBe(false);

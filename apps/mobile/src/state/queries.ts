@@ -4,6 +4,9 @@ import { backend } from '../api';
 export const qk = {
   me: ['me'] as const,
   catalog: ['catalog'] as const,
+  legal: ['legal'] as const,
+  push: ['push'] as const,
+  grievances: ['grievances'] as const,
   matchAnswers: ['matchAnswers'] as const,
   candidates: ['candidates'] as const,
   matches: ['matches'] as const,
@@ -17,6 +20,7 @@ export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => backend.me
   // While a selfie is being checked, look for the answer now and then.
   refetchInterval: (q) => (q.state.data?.photoCheck.status === 'in_review' ? 15_000 : false) });
 export const useCatalog = () => useQuery({ queryKey: qk.catalog, queryFn: () => backend.catalog(), staleTime: Infinity });
+export const useLegal = () => useQuery({ queryKey: qk.legal, queryFn: () => backend.legal() });
 export const useMatchAnswers = () => useQuery({ queryKey: qk.matchAnswers, queryFn: () => backend.matchAnswers() });
 
 /** Where onboarding should resume, from the server's view of what is missing. */

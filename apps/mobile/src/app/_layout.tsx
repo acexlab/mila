@@ -44,6 +44,7 @@ function Routes() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
+        <Stack.Screen name="legal/[doc]" />
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="index" />
           <Stack.Screen name="(onboarding)" />

@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { ApiError, backend } from '../../api';
+import { ApiError, backend, MOCK } from '../../api';
+import { RecaptchaNote } from '../../features/legal/RecaptchaNote';
 import { Bottom, Button, Input, NavBar, Progress, T } from '../../components/ui';
 import { digits, isIndianMobile, prettyPhone } from '../../lib/format';
 import { brand, useTheme } from '../../theme';
@@ -30,6 +31,7 @@ export default function Phone() {
           />
         </View>
         {start.error ? <T v="foot" color={brand.red}>{ApiError.message(start.error)}</T> : null}
+        {Platform.OS === 'web' && !MOCK ? <RecaptchaNote /> : null}
       </ScrollView>
       <Bottom>
         <Button kind="warm" title="Send Code" disabled={!ok} loading={start.isPending} onPress={() => start.mutate(`+91${d}`)} />

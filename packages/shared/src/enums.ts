@@ -19,6 +19,7 @@ export const ReportContext = ['profile', 'discover', 'audio', 'random_chat', 'ma
 export const ReportReason = ['harassment', 'sexual_content', 'fake_or_scam', 'underage', 'hate', 'other'] as const;
 export const ReportStatus = ['open', 'in_review', 'actioned', 'dismissed'] as const;
 export const ModAction = ['warn', 'restrict_live', 'restrict_all', 'ban', 'unban', 'remove_photo', 'clear'] as const;
+export const GrievanceCategory = ['intimate_image', 'privacy', 'safety', 'account', 'other'] as const;
 export const ConsentDoc = ['terms', 'privacy', 'guidelines'] as const;
 export const Platform = ['ios', 'android', 'web'] as const;
 

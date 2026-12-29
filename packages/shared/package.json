@@ -17,6 +17,7 @@
     "prepare": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
+    "legal": "tsx scripts/build-legal.ts",
     "test": "node --test --import tsx src/**/*.test.ts"
   },
   "dependencies": {

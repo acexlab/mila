@@ -18,6 +18,11 @@ on:
         description: 'Server address, for example https://api.1-2-3-4.sslip.io (empty = demo mode)'
         required: false
         default: ''
+      firebase:
+        description: 'Real SMS sign-in (docs/guides/firebase.md)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +50,16 @@ jobs:
           curl -fsS --max-time 20 "$EXPO_PUBLIC_API_URL/v1/health" || { echo "::error::The server is not answering yet. Open $EXPO_PUBLIC_API_URL/v1/health and try again when it says ok."; exit 1; }
 
       - uses: actions/checkout@v4
+
+      - name: Add the Firebase file
+        if: inputs.firebase
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          [ -n "$EXPO_PUBLIC_API_URL" ] || { echo "::error::SMS sign-in needs a server address."; exit 1; }
+          [ -n "$GOOGLE_SERVICES" ] || { echo "::error::Add the repository secret GOOGLE_SERVICES_JSON first."; exit 1; }
+          mkdir -p apps/mobile/firebase
+          printf '%s' "$GOOGLE_SERVICES" > apps/mobile/firebase/google-services.json
 
       - uses: pnpm/action-setup@v4
 

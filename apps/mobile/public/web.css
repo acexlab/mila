@@ -13,3 +13,5 @@ img { -webkit-user-drag: none; }
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 :is(button, a, [role="button"], [role="tab"], [tabindex="0"]):focus-visible { outline: 3px solid rgba(233, 87, 63, 0.55); outline-offset: 2px; }
+/* The badge would cover the buttons. Google allows hiding it when the page says the same in words (RecaptchaNote). */
+.grecaptcha-badge { visibility: hidden; }

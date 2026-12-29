@@ -72,7 +72,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   Done when: tests for validation and completion logic; `/v1/me` never returns phone to anyone but the owner.
 
 - [x] **P03 Data rights and retention (India DPDP Act 2023)**
-  Consents store doc + version + timestamp + IP; `GET /v1/legal/current` returns current versions; app must re-ask when a version changes. `POST /v1/me/consents/withdraw` (withdrawing terms/privacy = start account deletion). `POST /v1/me/export` → async job builds a JSON of everything we hold about the user → 24 h signed download URL. `POST /v1/me/grievances {category, message}` stored with status and a 30-day due date, visible in admin. Nightly retention jobs for every row in DATABASE.md §6.
+  Consents store doc + version + timestamp + IP; `GET /v1/legal/current` returns current versions; app must re-ask when a version changes. `POST /v1/me/consents/withdraw` (withdrawing terms/privacy = start account deletion). `POST /v1/me/export` → async job builds a JSON of everything we hold about the user → 24 h signed download URL. `POST /v1/me/grievances {category, message}` stored with status and a 7-day due date (IT Rules, February 2026), visible in admin. Nightly retention jobs for every row in DATABASE.md §6.
   Done when: export contains own data only and never another user's phone/DOB/decisions; each retention job has a test with backdated rows.
 
 - [x] **A04 Photo pipeline**  (BACKEND.md §9)
@@ -89,7 +89,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   `apps/mobile`: Expo (latest SDK), TypeScript, Expo Router with tabs Discover / Live / Matches / You, design tokens copied from `docs/design/prototype-v3.html` (colors, fonts, radii, motion curves), Reanimated + Gesture Handler, TanStack Query, secure token storage (expo-secure-store), API client with auto refresh, `@react-native-firebase/app`, `/auth`, `/app-check`, `/messaging` (so this needs an **Expo dev build**, not Expo Go; ARM64 + x86 builds), `EXPO_PUBLIC_API_URL`, mock mode flag.
   Done when: app runs on iOS simulator and Android emulator; tab shell matches the prototype.
 
-- [ ] **M02 Onboarding screens wired**  — PARTIAL (2026-12-09 rebuild): onboarding screens wired to the API with dev OTP. Firebase phone auth + App Check on the device not built.
+- [ ] **M02 Onboarding screens wired**  — PARTIAL (2026-12-25): Firebase phone sign-in and App Check are built and stay off until the Firebase files exist (docs/guides/firebase.md). Needs one check on a real phone.
   Welcome, phone, OTP, age check, photos + name + prompt + interests, preferences, ground rules — matching prototype-v3. Photo upload via signed URL.
   Done when: a new user can go from install to the Discover tab against the local API.
 
@@ -119,7 +119,7 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
   List, cursor messages, send with client_msg_id, read receipts, unmatch, block enforcement, text filter on first 20 messages.
   Done when: blocked users get no delivery and no error that reveals the block.
 
-- [ ] **C03 Push notifications**  — PARTIAL (2026-12-25): the server sends through FCM once `FIREBASE_PROJECT_ID` is set. The app still has to ask for permission and register its token (needs the Firebase project).
+- [ ] **C03 Push notifications**  — PARTIAL (2026-12-25): server and app are built and stay off until the Firebase project exists (docs/guides/firebase.md). Needs one check on a real phone.
   Token registration, outbox → FCM. Payloads contain no names or message text ("You have a new message").
   Done when: unit tests on payload content; manual test on one device.
 
@@ -160,8 +160,8 @@ Mobile framework: **React Native with Expo (TypeScript)** — confirmed by ace o
 - [x] **S01 Blocks + reports + evidence**  (BACKEND.md §10)
 - [x] **S02 Auto-moderation rules + restriction guard**
 - [x] **S03 Pause and delete account + 30-day purge job**
-- [ ] **S04 Admin console** (`apps/admin`, Next.js): login with TOTP MFA, report queue, user view, actions, appeals, app_config + kill switches, audit log viewer. Every admin action writes audit_events.
-- [ ] **S05 Legal and store compliance in the app**
+- [x] **S04 Admin console** (`apps/admin`, built with Vite instead of Next.js; report: docs/reports/S04-S05.md): login with TOTP MFA, report queue, user view, actions, appeals, app_config + kill switches, audit log viewer. Every admin action writes audit_events.
+- [ ] **S05 Legal and store compliance in the app**  — PARTIAL (2026-12-25): everything is built with draft texts. Needs the lawyer's review and the grievance officer's name (docs/legal/README.md).
   Terms, Privacy Policy and Community Guidelines screens (texts from `docs/legal/`, versioned) shown and accepted in onboarding and reachable from You → Settings. In-app account deletion plus a public web page for deletion requests (required by both stores). Report and block reachable from every profile, live session and chat (Apple guideline 1.2). Grievance officer contact shown in Settings.
   Done when: a reviewer can find each of these within two taps; consent versions recorded.
 

@@ -21,7 +21,7 @@
 | Age check | `AgeCheckProvider` interface: `MockAgeCheckProvider` (dev), real vendor chosen later |
 | Image moderation | `ImageModerationProvider` interface: mock (dev), AWS Rekognition or Google Vision SafeSearch (prod) |
 | Observability | pino logs, OpenTelemetry traces, Sentry errors |
-| Admin | Next.js app in `apps/admin` using the same API with admin guards |
+| Admin | Vite + React app in `apps/admin`, served by the API at `/admin` (same origin, strict CSP). Separate staff accounts with password + TOTP |
 
 ## 2. Monorepo layout
 

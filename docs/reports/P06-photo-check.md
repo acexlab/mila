@@ -32,9 +32,9 @@ step 3 later behind `PhotoCheckService.decide`; that would send face photos to a
 ## Off until staff can review
 
 `app_config.photo_check_enabled` is **false** by default, so real people are not asked for a selfie that nobody looks at.
-The staff website is not on GitHub yet. When it is, it needs one page on top of three functions that are ready and tested
-in `PhotoCheckService`: `queue()`, `open(staffId, id)` and `decide(staffId, id, decision)`. There are no staff routes
-in this change, so nothing new is exposed.
+The staff website now has a **Selfies** page on top of `PhotoCheckService`: a list without pictures, the selfie next to the
+profile photos, and the decision. An admin turns the checks on under **Settings, Selfie checks**. Do that only when someone
+looks at the list every day, because each selfie must be deleted within 7 days.
 
 `TEST_SELFIE_REVIEW=true` is for test servers and is refused in production: it approves every selfie after a few seconds,
 so the flow can be tried without staff. The one-container test server sets it, and gives two in three fake people a badge.
@@ -52,8 +52,7 @@ so the flow can be tried without staff. The one-container test server sets it, a
 
 ## Open questions and proposals
 
-- The Privacy Notice and Terms must describe the selfie check before it is switched on. The current draft says nothing
-  about it, and a lawyer should review the consent text.
+- The Privacy Notice draft describes the selfie check now. A lawyer should review it and the consent text.
 - DATABASE.md says that MILA stores no raw selfie **video** for the age check. This is a separate photo check that keeps a
   still picture only until it is reviewed. The plan should say so.
 - The badge is not an age or ID check. The app says "Photos checked against a selfie" and nothing more.

@@ -15,24 +15,32 @@ export class PhoneCryptoService {
     return createHmac('sha256', Buffer.from(this.env.PHONE_HASH_KEY, 'base64')).update(e164).digest('hex');
   }
 
-  encrypt(e164: string): { enc: string; version: number } {
+  encrypt(e164: string) {
+    return this.seal(e164, 'phone');
+  }
+  decrypt(enc: string): string {
+    return this.open(enc, 'phone');
+  }
+
+  /** `purpose` is bound to the ciphertext, so a value sealed for one use can't be opened for another. */
+  seal(text: string, purpose: 'phone' | 'totp'): { enc: string; version: number } {
     const version = this.env.PHONE_ENC_ACTIVE_VERSION;
     const key = this.env.PHONE_ENC_KEYS.get(version)!;
     const iv = randomBytes(12);
     const c = createCipheriv('aes-256-gcm', key, iv);
-    c.setAAD(Buffer.from(`phone:v${version}`));
-    const data = Buffer.concat([c.update(e164, 'utf8'), c.final()]);
+    c.setAAD(Buffer.from(`${purpose}:v${version}`));
+    const data = Buffer.concat([c.update(text, 'utf8'), c.final()]);
     const tag = c.getAuthTag();
     return { enc: `v${version}:${iv.toString('base64url')}:${tag.toString('base64url')}:${data.toString('base64url')}`, version };
   }
 
-  decrypt(enc: string): string {
+  open(enc: string, purpose: 'phone' | 'totp'): string {
     const [v, iv, tag, data] = enc.split(':');
     const version = Number(v?.slice(1));
     const key = this.env.PHONE_ENC_KEYS.get(version);
     if (!key || !iv || !tag || !data) throw new Error('phone key unavailable');
     const d = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
-    d.setAAD(Buffer.from(`phone:v${version}`));
+    d.setAAD(Buffer.from(`${purpose}:v${version}`));
     d.setAuthTag(Buffer.from(tag, 'base64url'));
     return Buffer.concat([d.update(Buffer.from(data, 'base64url')), d.final()]).toString('utf8');
   }

@@ -42,7 +42,7 @@ adds up to 100 points to the score in BACKEND.md §7 and to the pair score in §
 
 ## Open questions and proposals
 
-- The Privacy Notice must mention these answers and the separate consent before real people join.
+- The Privacy Notice draft now covers these answers and the separate consent. A lawyer still has to read it.
 - Private answers are stored like the rest of the profile, not encrypted per field as phone numbers are. Worth
   deciding in H02.
 - Sign-up asks for the general consent last, after the profile and questions. For the DPDP Act it should probably come

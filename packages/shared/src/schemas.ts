@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Icebreaker } from './match-questions';
 import type { PhotoCheckDto } from './photo-check';
 import {
-  ConsentDoc, Gender, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
+  ConsentDoc, Gender, GrievanceCategory, Intent, LiveDecision, LiveMode, MatchSource, Platform, ReportContext, ReportReason,
   SwipeAction,
 } from './enums';
 
@@ -29,6 +29,19 @@ export const firebaseLoginSchema = z.object({
   platform: z.enum(Platform),
 });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20).max(256) });
+/** Public by design: Firebase puts these in every web page that uses it. */
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+  /** Local tests only. */
+  emulator?: string;
+}
+/** How the code reaches the person: from our server, or by SMS that the app asks Firebase to send. */
+export type OtpStartResult =
+  | { via: 'code'; expiresInSeconds: number; devCode?: string }
+  | { via: 'sms'; firebase: FirebaseWebConfig | null };
 export type OtpStartInput = z.infer<typeof otpStartSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type FirebaseLoginInput = z.infer<typeof firebaseLoginSchema>;
@@ -168,9 +181,27 @@ export const reportSchema = z
 export type ReportInput = z.infer<typeof reportSchema>;
 
 export const grievanceSchema = z.object({
-  category: z.enum(['privacy', 'safety', 'account', 'other']),
+  category: z.enum(GrievanceCategory),
   message: z.string().trim().min(10).max(2000),
 });
+export interface GrievanceDto {
+  id: string;
+  category: string;
+  message: string;
+  status: string;
+  dueAt: string;
+  createdAt: string;
+  response: string | null;
+}
+export const appealSchema = z.object({ message: z.string().trim().min(10).max(2000) });
+/** What a person is told about a decision on their account. Never the internal reason or who reported them. */
+export interface NoticeDto {
+  kind: 'warning' | 'photo' | 'live' | 'all';
+  at: string | null;
+  /** End of a restriction, or null when it has no end date. */
+  until: string | null;
+  appeal: 'none' | 'open' | 'upheld' | 'overturned' | 'unavailable';
+}
 
 // ---------- response DTOs (shapes only; the API builds them explicitly) ----------
 export interface PhotoDto {
@@ -255,6 +286,7 @@ export interface MeDto {
   } | null;
   consentsCurrent: boolean;
   missing: string[];
+  notice: NoticeDto | null;
   limits: LimitsDto;
 }
 export interface MatchSummaryDto {

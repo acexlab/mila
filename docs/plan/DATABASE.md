@@ -70,7 +70,7 @@ Index: `(status, last_active_at desc)`.
 
 **consents** — `id, user_id, doc consent_doc, version text, accepted_at, ip`. Unique `(user_id, doc, version)`.
 
-**push_tokens** — `id, user_id, platform, token unique, updated_at`.
+**push_tokens** — `id, user_id, family_id, platform, token unique, updated_at`. Pushes go only to tokens whose sign-in (`family_id`) is still live.
 
 ### Profile and preferences
 
@@ -199,6 +199,6 @@ Phone, birth date, exact location, original photo keys before approval, age-chec
 | Idempotency keys | 48 h |
 | Random chat messages | 30 days after session (longer if reported) |
 | Audio | never recorded |
-| Deleted accounts | profile hidden immediately, purged after 30 days (reports and audit kept, pseudonymised) |
+| Deleted accounts | profile hidden immediately, purged after 30 days, with birth date, swipes and usage (reports and audit kept, pseudonymised) |
 | Pass swipes | 30 days |
 | Data exports | 24 h after they are ready |

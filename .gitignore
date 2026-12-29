@@ -19,6 +19,8 @@ apps/mobile/dist/
 tmp/
 .storage/
 infra/beta/livekit.generated.yaml
+infra/beta/secrets/
+apps/mobile/firebase/
 infra/beta/oracle-stack/.terraform*
 *.tfstate*
 dump.rdb

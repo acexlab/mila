@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { ENV, type Env } from '../../config/env';
 import { OutboxPublisher } from '../../infra/outbox.publisher';
 import { RedisService } from '../../infra/redis.service';
+import { ModerationService } from '../admin/moderation.service';
 import { ExportService } from '../account/export.service';
 import { LiveSessionsService } from '../live/live-sessions.service';
 import { MatcherService } from '../live/matcher.service';
@@ -31,6 +32,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly retention: RetentionService,
     private readonly redis: RedisService,
     private readonly exports: ExportService,
+    private readonly moderation: ModerationService,
     private readonly photoCheck: PhotoCheckService,
   ) {}
 
@@ -46,6 +48,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     this.every('matcher', 500, () => this.matcher.tickAll());
     this.every('live-timers', 1000, () => this.sessions.sweep());
     this.every('exports', 5000, () => this.exports.processPending());
+    this.every('restrictions', 60_000, () => this.moderation.liftExpired());
     if (this.env.TEST_SELFIE_REVIEW) this.every('test-selfie-review', 2000, () => this.photoCheck.approveForTesting());
     this.every('retention', 6 * 3600_000, () => this.retention.runAll());
     this.photoWorker = new Worker(PHOTO_QUEUE, async (job) => this.photos.process(String(job.data.photoId)), {

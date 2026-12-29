@@ -66,6 +66,22 @@ describe('P03 data rights and C03 push', () => {
     expect((await ctx.prisma.consent.findFirstOrThrow({ where: { userId: me.userId, doc: 'privacy' } })).withdrawnAt).not.toBeNull();
   });
 
+  it('a phone gets no more pushes after signing out, until someone signs in on it again', async () => {
+    const [ann, bo] = [await makeUser(ctx, { gender: 'woman' }), await makeUser(ctx, { gender: 'man' })];
+    const register = (who: { access: string }) => ctx.http.post('/v1/me/push-tokens').set(bearer(who.access)).send({ token: 'shared-phone-123', platform: 'ios' }).expect(204);
+    const sender = ctx.app.get<{ send: (t: string[], n: PushNote) => Promise<string[]> }>(PUSH_SENDER);
+    const sent = jest.spyOn(sender, 'send').mockResolvedValue([]);
+    const push = ctx.app.get(PushService);
+    await register(ann);
+    expect(await push.send([ann.userId], 'chat.message')).toBe(1);
+    await ctx.http.post('/v1/auth/logout').set(bearer(ann.access)).expect(204);
+    expect(await push.send([ann.userId], 'chat.message')).toBe(0);
+    await register(bo);
+    expect(await push.send([bo.userId], 'chat.message')).toBe(1);
+    expect(await push.send([ann.userId], 'chat.message')).toBe(0);
+    sent.mockRestore();
+  });
+
   it('push carries no names or text, drops dead tokens and survives an outage', async () => {
     const me = await login(ctx);
     for (const token of ['good-token-123', 'dead-token-123']) await ctx.http.post('/v1/me/push-tokens').set(bearer(me.access)).send({ token, platform: 'android' }).expect(204);

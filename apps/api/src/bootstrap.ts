@@ -36,10 +36,29 @@ export function configureApp(app: INestApplication, env: Env) {
     }
     next();
   });
+  if (env.ADMIN_DIR) serveConsole(x, env, env.ADMIN_DIR);
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
   if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') {
     const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('MILA API').setVersion('0.1').addBearerAuth().build());
     SwaggerModule.setup('docs', app, doc);
   }
+}
+
+/** apps/admin at /admin, on the same address as the API, so its cookie never leaves this site. */
+function serveConsole(x: NestExpressApplication, env: Env, dir: string) {
+  const media = env.STORAGE_DRIVER === 's3' ? (env.S3_PUBLIC_ENDPOINT ?? env.S3_ENDPOINT) : env.PUBLIC_API_URL;
+  const images = media ? ` ${new URL(media).origin} ${new URL(media).protocol}//*.${new URL(media).host}` : '';
+  const csp = [
+    "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data:${images}`, "connect-src 'self'",
+    "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join('; ');
+  x.useStaticAssets(dir, {
+    prefix: '/admin',
+    setHeaders: (res, path) => {
+      res.setHeader('Content-Security-Policy', csp);
+      res.setHeader('X-Robots-Tag', 'noindex');
+      res.setHeader('Cache-Control', path.endsWith('.html') ? 'no-store' : 'public, max-age=31536000, immutable');
+    },
+  });
 }

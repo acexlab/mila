@@ -294,6 +294,8 @@ model Consent {
 model PushToken {
   id        String   @id @db.Uuid
   userId    String   @map("user_id") @db.Uuid
+  /// The sign-in that registered it. No live session in this family, no pushes.
+  familyId  String   @map("family_id") @db.Uuid
   platform  Platform
   token     String   @unique
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -734,6 +736,7 @@ model Appeal {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   action             ModerationAction @relation(fields: [moderationActionId], references: [id], onDelete: Restrict)
 
+  @@unique([moderationActionId])
   @@map("appeals")
 }
 
@@ -744,6 +747,8 @@ model Grievance {
   message   String    @db.VarChar(2000)
   status    String    @default("open")
   dueAt     DateTime  @map("due_at") @db.Timestamptz(6)
+  response  String?   @db.VarChar(2000)
+  handledBy String?   @map("handled_by") @db.Uuid
   resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -766,6 +771,39 @@ model DataExport {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("data_exports")
+}
+
+// ---------------------------------------------------------------- staff
+
+/// People who work in the admin console. Separate from app users, so a dating profile never carries staff rights.
+/// SQL adds: role is moderator or admin.
+model StaffAccount {
+  id                 String         @id @db.Uuid
+  username           String         @unique @db.VarChar(40)
+  role               UserRole
+  passwordHash       String         @map("password_hash")
+  totpEnc            String?        @map("totp_enc")
+  totpConfirmedAt    DateTime?      @map("totp_confirmed_at") @db.Timestamptz(6)
+  /// The 30-second step of the last accepted code, so a code works once.
+  lastTotpStep       BigInt         @default(0) @map("last_totp_step")
+  mustChangePassword Boolean        @default(true) @map("must_change_password")
+  disabledAt         DateTime?      @map("disabled_at") @db.Timestamptz(6)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  sessions           StaffSession[]
+
+  @@map("staff_accounts")
+}
+
+model StaffSession {
+  id        String       @id @db.Uuid
+  staffId   String       @map("staff_id") @db.Uuid
+  tokenHash String       @unique @map("token_hash")
+  expiresAt DateTime     @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  staff     StaffAccount @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("staff_sessions")
 }
 
 // ---------------------------------------------------------------- platform

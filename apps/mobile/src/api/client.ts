@@ -1,3 +1,4 @@
+import { appCheckToken } from '../lib/firebase';
 import { API_URL } from './config';
 import { ApiError } from './errors';
 import { tokens } from './tokens';
@@ -52,6 +53,9 @@ export function refreshOnce(fetchImpl: typeof fetch = fetch): Promise<boolean> {
   return inflight;
 }
 
+/** The calls the server protects with App Check. Asking for a token everywhere would slow every screen. */
+const APP_CHECK = /^\/v1\/(auth\/(otp|firebase)|discover\/swipes|live\/(audio|chat)\/join)/;
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -62,10 +66,12 @@ export interface RequestOptions {
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const f = opts.fetchImpl ?? fetch;
+  const check = APP_CHECK.test(path) && opts.method === 'POST' ? await appCheckToken() : null;
   const send = async () => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+    if (check) headers['X-Firebase-AppCheck'] = check;
     const at = tokens.getAccess();
     if (opts.auth !== false && at) headers.Authorization = `Bearer ${at}`;
     try {

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { consentWithdrawSchema, grievanceSchema } from '@mila/shared';
+import { appealSchema, consentWithdrawSchema, grievanceSchema } from '@mila/shared';
 import type { z } from 'zod';
 import { CurrentUser, type AuthUser } from '../../common/current-user';
 import { zbody } from '../../common/zod.pipe';
@@ -41,5 +41,15 @@ export class AccountController {
   @Post('grievances')
   grievance(@CurrentUser() u: AuthUser, @Body(zbody(grievanceSchema)) b: z.infer<typeof grievanceSchema>) {
     return this.account.grievance(u.id, b.category, b.message);
+  }
+
+  @Get('grievances')
+  grievances(@CurrentUser() u: AuthUser) {
+    return this.account.grievances(u.id);
+  }
+
+  @Post('appeals')
+  appeal(@CurrentUser() u: AuthUser, @Body(zbody(appealSchema)) b: z.infer<typeof appealSchema>) {
+    return this.account.appeal(u.id, b.message);
   }
 }

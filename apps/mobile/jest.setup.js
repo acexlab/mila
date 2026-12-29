@@ -1,3 +1,6 @@
+// The Android build job sets these for the app it builds. Tests choose for themselves.
+for (const k of Object.keys(process.env)) if (k.startsWith('EXPO_PUBLIC_')) delete process.env[k];
+
 /* In-memory SecureStore for tests (the real one is the OS keystore). */
 jest.mock('expo-secure-store', () => {
   const m = new Map();
