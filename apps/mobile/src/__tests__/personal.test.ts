@@ -1,5 +1,5 @@
-import { questionsFor } from '@mila/shared';
-import { demo, mockBackend as b } from '../api/mock-backend';
+import { MATCH_QUESTIONS, questionsFor } from '@mila/shared';
+import { demo, mockBackend as b, PEOPLE } from '../api/mock-backend';
 import { nextOnboardingStep } from '../state/queries';
 
 /** The demo has no server, so its sign-up and ranking are checked here. */
@@ -31,11 +31,25 @@ describe('demo: a new account is personal from the first card', () => {
     expect(await next()).toBeNull();
 
     const first = (await b.candidates()).profiles;
-    expect(new Set(first.map((p) => p.userId)).size).toBe(3);
-    expect(first.map((p) => p.firstName).sort()).toEqual(['Arjun', 'Kiran', 'Rahul']);
+    expect(new Set(first.map((p) => p.userId)).size).toBe(10);
+    expect(first.map((p) => p.firstName).sort()).toEqual(['Adarsh', 'Akhil', 'Arjun', 'Faisal', 'Gokul', 'Jithin', 'Jose', 'Kiran', 'Rahul', 'Vishnu']);
     expect(first[0]!.firstName).toBe('Rahul');
     expect(first[0]!.commonGround.length).toBeGreaterThan(0);
     await answerLike({ sunday: 'drive', recharge: 'few', texting: 'when_needed', care: 'help', after_fight: 'space', beginning: 'friends', laugh: 'dry', language: 'english', late_talk: 'ideas', payday: 'trip', future: 'abroad', outdoors: 'go' });
     expect((await b.candidates()).profiles[0]!.firstName).toBe('Arjun');
+  });
+
+  it('has ten women and ten men with valid answers, and people who like you back', async () => {
+    await b.savePreferences({ showGenders: ['woman'] });
+    expect((await b.candidates()).profiles).toHaveLength(10);
+    await b.savePreferences({ showGenders: ['man', 'woman', 'non_binary'] });
+    const everyone = (await b.candidates()).profiles;
+    expect(new Set(everyone.map((p) => p.userId)).size).toBe(20);
+
+    const known = new Set(MATCH_QUESTIONS.flatMap((q) => q.options.map((o) => `${q.id}:${o.id}`)));
+    for (const p of PEOPLE) for (const [q, v] of Object.entries(p.answers)) for (const o of v.split(' ')) expect(known).toContain(`${q}:${o}`);
+
+    const divya = everyone.find((p) => p.firstName === 'Divya')!;
+    expect((await b.swipe(divya.userId, 'like', 'test')).matched).toBe(true);
   });
 });
