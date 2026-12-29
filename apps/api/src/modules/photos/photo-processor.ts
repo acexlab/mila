@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import sharp from 'sharp';
 import { PrismaService } from '../../infra/prisma.service';
-import { StorageService } from '../../infra/storage.service';
+import { StorageService, TooLargeError } from '../../infra/storage.service';
 import { CompletionService } from '../profiles/completion.service';
 import { IMAGE_MODERATION, type ImageModerationProvider } from './image-moderation';
 
@@ -32,9 +32,14 @@ export class PhotoProcessor {
       this.log.warn({ photoId, reason }, 'photo rejected');
       return 'rejected' as const;
     };
-    const original = await this.storage.get(photo.originalKey);
+    let original: Buffer | null;
+    try {
+      original = await this.storage.get(photo.originalKey, MAX_BYTES);
+    } catch (e) {
+      if (e instanceof TooLargeError) return reject('too_large');
+      throw e;
+    }
     if (!original) return reject('missing_upload');
-    if (original.length > MAX_BYTES) return reject('too_large');
     let meta: Awaited<ReturnType<ReturnType<typeof sharp>['metadata']>>;
     try {
       meta = await sharp(original).metadata();

@@ -2,12 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import type { Readable } from 'node:stream';
 import { ENV, type Env } from '../config/env';
 
 export const GET_URL_TTL_SECONDS = 5 * 60;
 export const PUT_URL_TTL_SECONDS = 10 * 60;
+
+export class TooLargeError extends Error {}
 
 /**
  * Private object storage. S3 API (MinIO locally, Cloudflare R2 in beta), or a "local" driver
@@ -53,18 +56,25 @@ export class StorageService {
     return this.localUrl('get', key, GET_URL_TTL_SECONDS);
   }
 
-  async get(key: string): Promise<Buffer | null> {
-    if (this.s3) {
-      try {
-        const r = await this.s3.send(new GetObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }));
-        return Buffer.from(await r.Body!.transformToByteArray());
-      } catch {
-        return null;
-      }
-    }
+  /**
+   * `maxBytes` is for files that people upload: an upload link can't limit the size, so a bigger file is refused
+   * (TooLargeError) before it is loaded into memory.
+   */
+  async get(key: string, maxBytes = Infinity): Promise<Buffer | null> {
     try {
-      return await readFile(this.localPath(key));
-    } catch {
+      if (this.s3) {
+        const r = await this.s3.send(new GetObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }));
+        if (maxBytes !== Infinity && (r.ContentLength ?? Infinity) > maxBytes) {
+          (r.Body as Readable).destroy();
+          throw new TooLargeError();
+        }
+        return Buffer.from(await r.Body!.transformToByteArray());
+      }
+      const path = this.localPath(key);
+      if ((await stat(path)).size > maxBytes) throw new TooLargeError();
+      return await readFile(path);
+    } catch (e) {
+      if (e instanceof TooLargeError) throw e;
       return null;
     }
   }

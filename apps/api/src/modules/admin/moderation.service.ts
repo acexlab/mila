@@ -8,6 +8,7 @@ import { OutboxService } from '../../infra/outbox.service';
 import { PrismaService, type Tx } from '../../infra/prisma.service';
 import { RedisService } from '../../infra/redis.service';
 import { endLiveSession, OPEN_STATES } from '../live/live-end';
+import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { CompletionService } from '../profiles/completion.service';
 import { activeRestrictions, currentRestriction } from '../safety/restrictions';
 
@@ -28,11 +29,12 @@ export class ModerationService {
     private readonly audit: AuditService,
     private readonly redis: RedisService,
     private readonly completion: CompletionService,
+    private readonly photoCheck: PhotoCheckService,
   ) {}
 
   async act(staffId: string, userId: string, b: AdminActionInput) {
     await this.prisma.$transaction((tx) => this.apply(tx, staffId, userId, b));
-    await this.leaveQueue(userId);
+    await this.afterAction(userId, b.action);
   }
 
   private async apply(tx: Tx, staffId: string, userId: string, a: Act) {
@@ -59,6 +61,7 @@ export class ModerationService {
       await tx.authSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
       await tx.pushToken.deleteMany({ where: { userId } });
       await tx.match.updateMany({ where: { status: 'active', OR: [{ userLo: userId }, { userHi: userId }] }, data: { status: 'unmatched', endedAt: now } });
+      await this.photoCheck.close(tx, userId);
     }
     if (limited || a.action === 'ban') {
       const live = await tx.liveSession.findMany({ where: { state: { in: [...OPEN_STATES] }, OR: [{ userLo: userId }, { userHi: userId }] }, select: { id: true } });
@@ -68,8 +71,9 @@ export class ModerationService {
     await this.audit.record({ actorId: staffId, action: `admin.${a.action}`, targetType: 'user', targetId: userId, meta: { reason: a.reason, days: a.days ?? null, reportId: a.reportId ?? null } }, tx);
   }
 
-  private async leaveQueue(userId: string) {
+  private async afterAction(userId: string, action: string) {
     await this.redis.client.del(`live:ticket:${userId}`);
+    if (action === 'ban') await this.photoCheck.deleteSelfies(userId);
   }
 
   async resolveReport(staffId: string, reportId: string, b: AdminResolveInput) {
@@ -86,7 +90,7 @@ export class ModerationService {
       else if (b.decision !== 'dismiss') await this.apply(tx, staffId, userId, { action: b.decision, reason: b.reason, days: b.days, reportId });
       await this.audit.record({ actorId: staffId, action: 'admin.report_resolved', targetType: 'report', targetId: reportId, meta: { decision: b.decision, reason: b.reason, others } }, tx);
     });
-    await this.leaveQueue(userId);
+    await this.afterAction(userId, b.decision);
     if (b.decision === 'remove_photo') await this.completion.recompute(userId);
   }
 
