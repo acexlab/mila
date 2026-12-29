@@ -2,24 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { istDate, nextIstMidnight, type LimitsDto } from '@mila/shared';
 import { AppError } from '../common/errors';
 import { AppConfigService } from './app-config.service';
+import { PlanService } from './plan.service';
 import { PrismaService, type Tx } from './prisma.service';
 
 export type UsageKind = 'swipes' | 'audio' | 'chats';
 const COLUMN: Record<UsageKind, string> = { swipes: 'swipes_used', audio: 'audio_used', chats: 'chats_used' };
-const LIMIT_KEY = { swipes: 'swipes_per_day', audio: 'audio_per_day', chats: 'chat_per_day' } as const;
 
 /** D01: quotas are consumed with a conditional UPDATE inside the caller's transaction. IST calendar day. */
 @Injectable()
 export class UsageService {
-  constructor(private readonly prisma: PrismaService, private readonly config: AppConfigService) {}
+  constructor(private readonly prisma: PrismaService, private readonly config: AppConfigService, private readonly plans: PlanService) {}
 
-  async limit(kind: UsageKind): Promise<number> {
-    return Number(await this.config.get(LIMIT_KEY[kind]));
+  /** Only calls depend on the plan. */
+  private async limit(userId: string, kind: UsageKind, tx?: Tx): Promise<number> {
+    if (kind === 'audio') return (await this.plans.callsPerDay())[await this.plans.of(userId, tx)];
+    return this.config.get(kind === 'swipes' ? 'swipes_per_day' : 'chat_per_day');
   }
 
   /** Throws QUOTA_EXCEEDED when the limit is reached. Must run inside a transaction. */
   async consume(tx: Tx, userId: string, kind: UsageKind, at = new Date()): Promise<number> {
-    const limit = await this.limit(kind);
+    const limit = await this.limit(userId, kind, tx);
     const day = istDate(at);
     const col = COLUMN[kind];
     await tx.$executeRawUnsafe(
@@ -53,9 +55,9 @@ export class UsageService {
       where: { userId_usageDate: { userId, usageDate: new Date(`${istDate(at)}T00:00:00Z`) } },
     });
     return {
-      swipes: { used: row?.swipesUsed ?? 0, limit: await this.limit('swipes') },
-      audio: { used: row?.audioUsed ?? 0, limit: await this.limit('audio') },
-      chats: { used: row?.chatsUsed ?? 0, limit: await this.limit('chats') },
+      swipes: { used: row?.swipesUsed ?? 0, limit: await this.limit(userId, 'swipes') },
+      audio: { used: row?.audioUsed ?? 0, limit: await this.limit(userId, 'audio') },
+      chats: { used: row?.chatsUsed ?? 0, limit: await this.limit(userId, 'chats') },
       resetsAt: nextIstMidnight(at).toISOString(),
     };
   }

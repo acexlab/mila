@@ -6,7 +6,7 @@
  * --offset picks other users, so an audio group and a chat group can run side by side.
  * Uses the users from seed:dev (even numbers are women, odd are men). Refuses to run in production.
  */
-import { ageFromBirthDate } from '@mila/shared';
+import { ageFromBirthDate, NO_FILTERS } from '@mila/shared';
 import { parseArgs } from 'node:util';
 import { pair } from '../src/common/ids';
 import { compatible, fromHash, pairScore, queueKey, recentKey, ticketKey, type Ticket } from '../src/modules/live/tickets';
@@ -58,7 +58,7 @@ async function loadBots(t: Tooling, offset: number, count: number): Promise<Bot[
   for (let n = offset; n < offset + count; n++) {
     const u = await t.prisma.user.findUnique({
       where: { phoneHash: t.phones.hash(seedPhone(n)) },
-      include: { profile: { include: { city: true } }, preferences: true, interests: true, matchAnswers: true },
+      include: { profile: { include: { city: true } }, preferences: true, interests: true, matchAnswers: true, religion: true, photos: { where: { state: 'approved' } } },
     });
     const p = u?.profile;
     if (!u || !p?.birthDate || !p.gender || !p.intent || !p.city || !u.preferences) continue;
@@ -67,7 +67,7 @@ async function loadBots(t: Tooling, offset: number, count: number): Promise<Bot[
       ticket: {
         userId: u.id, mode: 'audio', regionId: p.city.launchRegionId, gender: p.gender, showGenders: u.preferences.showGenders,
         age: ageFromBirthDate(p.birthDate.toISOString().slice(0, 10)), ageMin: u.preferences.ageMin, ageMax: u.preferences.ageMax,
-        intent: p.intent, intents: u.preferences.intents, cityId: p.city.id, cityIds: u.preferences.cityIds,
+        intent: p.intent, cityId: p.city.id, filters: NO_FILTERS, verified: u.photos.length > 0 && u.photos.every((x) => x.verifiedAt), religion: u.religion?.religion ?? null,
         interests: u.interests.map((i) => i.interestId), joinedAt: 0,
         match: {
           answers: Object.fromEntries(u.matchAnswers.map((a) => [a.questionId, a.optionIds])),
@@ -148,7 +148,7 @@ async function main() {
         const met = new Set(await t.redis.client.smembers(recentKey(person.userId)));
         const at = Date.now();
         const fits = bots
-          .filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket, at))
+          .filter((b) => !b.busy && b.ticket.regionId === person.regionId && compatible(person, b.ticket))
           .sort((a, b) => pairScore(person, { ...b.ticket, joinedAt: at }, at) - pairScore(person, { ...a.ticket, joinedAt: at }, at));
         // The matcher never pairs people who are matched, so take someone new while there is one.
         const matched = new Set((await t.prisma.match.findMany({

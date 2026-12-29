@@ -32,7 +32,7 @@ function Form({ saved, editing }: { saved: MatchAnswersDto; editing: boolean }) 
     onSuccess: async () => {
       await Promise.all([qk.matchAnswers, qk.candidates].map((queryKey) => qc.invalidateQueries({ queryKey })));
       if (editing) router.back();
-      else router.push('/(onboarding)/consent');
+      else router.push('/(onboarding)/religion');
     },
   });
   const removing = editing && !keep && saved.privateAnswers !== null;

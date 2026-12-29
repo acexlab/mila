@@ -126,6 +126,7 @@ export interface UserSpec {
   answers?: Record<string, string>;
   priorities?: string[];
   privateAnswers?: Record<string, string>;
+  plan?: 'premium' | 'super_premium';
 }
 
 /** Fast path: an eligible, completed user written straight to the DB, plus a real session. */
@@ -153,6 +154,10 @@ export async function makeUser(ctx: Ctx, spec: UserSpec = {}) {
   await ctx.prisma.matchAnswer.createMany({
     data: Object.entries(spec.answers ?? {}).map(([questionId, o]) => ({ userId: u.userId, questionId, optionIds: [o], priority: !!spec.priorities?.includes(questionId) })),
   });
+  if (spec.plan) {
+    const ends = new Date(Date.now() + 30 * 86400_000);
+    await ctx.prisma.membership.create({ data: { userId: u.userId, endsAt: ends, superEndsAt: spec.plan === 'super_premium' ? ends : null } });
+  }
   if (spec.privateAnswers) {
     await ctx.prisma.privateAnswerConsent.create({
       data: { userId: u.userId, version: PRIVATE_ANSWERS_CONSENT_VERSION, answers: { create: Object.entries(spec.privateAnswers).map(([questionId, o]) => ({ questionId, optionIds: [o] })) } },

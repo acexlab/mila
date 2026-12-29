@@ -222,6 +222,7 @@ model User {
   matchAnswers    MatchAnswer[]
   privateConsent  PrivateAnswerConsent?
   membership      Membership?
+  religion        ReligionAnswer?
 
   @@index([status, lastActiveAt(sort: Desc)])
   @@map("users")
@@ -487,6 +488,17 @@ model PrivateMatchAnswer {
   @@map("private_match_answers")
 }
 
+/// The answer and the consent to it in one row. Read only by the owner and by Super Premium filters.
+model ReligionAnswer {
+  userId         String   @id @map("user_id") @db.Uuid
+  religion       String   @db.VarChar(20)
+  consentVersion String   @map("consent_version")
+  acceptedAt     DateTime @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("religion_answers")
+}
+
 model Preference {
   userId      String   @id @map("user_id") @db.Uuid
   showGenders Gender[] @map("show_genders")
@@ -494,6 +506,10 @@ model Preference {
   ageMax      Int      @default(99) @map("age_max") @db.SmallInt
   intents     Intent[]
   cityIds     Int[]    @map("city_ids")
+  interestIds  Int[]    @default([]) @map("interest_ids")
+  verifiedOnly Boolean  @default(false) @map("verified_only")
+  religions    String[] @default([])
+  sameAnswers  String[] @default([]) @map("same_answers")
   paused      Boolean  @default(false)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -810,10 +826,19 @@ model StaffSession {
 
 // ---------------------------------------------------------------- premium
 
+enum PaidPlan {
+  premium
+  super_premium
+
+  @@map("paid_plan")
+}
+
 /// Someone's premium time. No row: they never had it. Premium is on while ends_at is in the future.
 model Membership {
   userId      String            @id @map("user_id") @db.Uuid
   endsAt      DateTime          @map("ends_at") @db.Timestamptz(6)
+  /// Super Premium runs first, until here. The rest, until ends_at, is Premium.
+  superEndsAt DateTime?         @map("super_ends_at") @db.Timestamptz(6)
   /// Set when staff ended it early. Cleared when they get new time.
   cancelledAt DateTime?         @map("cancelled_at") @db.Timestamptz(6)
   createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -831,6 +856,8 @@ model MembershipEntry {
   id          String     @id @db.Uuid
   userId      String     @map("user_id") @db.Uuid
   kind        String     @db.VarChar(10)
+  /// Empty for a cancellation, which ends both plans.
+  plan        PaidPlan?
   days        Int?       @db.SmallInt
   amountPaise Int?       @map("amount_paise")
   reference   String?    @db.VarChar(80)

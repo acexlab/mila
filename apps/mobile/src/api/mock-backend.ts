@@ -1,6 +1,6 @@
 /* Offline sample data (EXPO_PUBLIC_MOCK=1) so screens can be built without the API.
    Mirrors the prototype's people and flows. The server stays the authority in real mode. */
-import { affinity, ageFromBirthDate, commonGround, icebreakers, LEGAL_DOCS, LEGAL_VERSIONS, MIN_MATCH_ANSWERS, SELFIE_POSE_IDS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
+import { affinity, ageFromBirthDate, APP_CONFIG_DEFAULTS, applyPlan, commonGround, icebreakers, LEGAL_DOCS, LEGAL_VERSIONS, lockedFilter, MIN_MATCH_ANSWERS, PlanLabel, SELFIE_POSE_IDS, type Answers, type MatchProfile, type MeDto, type MessageDto, type Plan, type PlanFilters } from '@mila/shared';
 import type { Backend, Card, ChatLine, LiveCurrent, LiveSession, Match, Mode } from './types';
 import { ApiError } from './errors';
 
@@ -47,25 +47,41 @@ const isWoman = (p: P) => ['anjali', 'divya', 'meera'].includes(p.id);
 /** Welcome sets this: Create Account walks through the whole sign-up, Sign In opens a finished account. */
 export const demo = { signUp: false };
 const DEMO_ANSWERS: Answers = { sunday: ['drive'], recharge: ['few'], care: ['food', 'remember'], laugh: ['dialogues'], language: ['manglish'], future: ['kerala'], late_talk: ['nothing'], outdoors: ['go'], cinema: ['classics'] };
+const EVERYONE: PlanFilters = { cityIds: [], intents: [], interestIds: [], verifiedOnly: false, religions: [], sameAnswers: [] };
 const nikhil = () => ({
   profile: { firstName: 'Nikhil', age: 27, gender: 'man', intent: 'long_term', cityId: 1, city: 'Kochi', bio: null, completedAt: now() } as MeDto['profile'],
   prompts: [{ promptId: 1, question: 'A perfect Sunday', answer: 'Beach at Varkala, then arguing about where to eat.' }] as MeDto['prompts'],
   interests: MY_INTERESTS,
-  preferences: { showGenders: ['man', 'woman', 'non_binary'], ageMin: 22, ageMax: 30, intents: ['long_term'], cityIds: [1] } as Omit<NonNullable<MeDto['preferences']>, 'paused'> | null,
-  ageCheck: 'passed' as MeDto['ageCheck'], consents: true, answers: DEMO_ANSWERS, priorities: ['laugh'], privateAnswers: null as Answers | null,
+  preferences: { showGenders: ['man', 'woman', 'non_binary'], ageMin: 22, ageMax: 30, ...EVERYONE } as Omit<NonNullable<MeDto['preferences']>, 'paused'> | null,
+  ageCheck: 'passed' as MeDto['ageCheck'], consents: true, answers: DEMO_ANSWERS, priorities: ['laugh'], privateAnswers: null as Answers | null, religion: null as string | null,
 });
 const nobody = (): typeof mine => ({
   profile: { firstName: null, age: null, gender: null, intent: null, cityId: null, city: null, bio: null, completedAt: null },
-  prompts: [], interests: [], preferences: null, ageCheck: 'none', consents: false, answers: {}, priorities: [], privateAnswers: null,
+  prompts: [], interests: [], preferences: null, ageCheck: 'none', consents: false, answers: {}, priorities: [], privateAnswers: null, religion: null,
 });
 let mine = nikhil();
 const myMatch = (): MatchProfile => ({ answers: mine.answers, priorities: mine.priorities });
 const shared = (p: P) => ({ commonGround: commonGround(myMatch(), profileOf(p)), icebreakers: icebreakers(myMatch(), profileOf(p)) });
 const sharedTags = (p: P) => p.tags.filter((t) => mine.interests.some((m) => m.label === t));
+/** Made up, so the religion filter has something to find. */
+const religionOf = (p: P) => ['hindu', 'christian', 'muslim', 'none'][PEOPLE.indexOf(p) % 4]!;
+/** The same rules as the server, one way only: the people in the demo have no filters. */
+const passes = (p: P) => {
+  const pr = mine.preferences;
+  if (!pr) return true;
+  const f = applyPlan(pr, state.plan);
+  return pr.showGenders.includes(isWoman(p) ? 'woman' : 'man') && p.age >= pr.ageMin && p.age <= pr.ageMax
+    && (!f.cityIds.length || f.cityIds.includes(CITIES.indexOf(p.city) + 1))
+    && (!f.intents.length || f.intents.includes(p.intent))
+    && (!f.interestIds.length || p.tags.some((t) => f.interestIds.includes(byLabel(t).id)))
+    && (!f.verifiedOnly || !UNVERIFIED.has(p.id))
+    && (!f.religions.length || f.religions.includes(religionOf(p)))
+    && f.sameAnswers.every((q) => !mine.answers[q] || mine.answers[q].some((o) => p.answers[q]?.split(' ').includes(o)));
+};
 /** Best fit first, like the server. */
 const ranked = (ids: string[]) =>
   ids.map(person)
-    .filter((p) => mine.preferences?.showGenders.includes(isWoman(p) ? 'woman' : 'man'))
+    .filter(passes)
     .sort((a, b) => affinity(myMatch(), profileOf(b)) - affinity(myMatch(), profileOf(a)));
 const missing = () => {
   const m: string[] = [];
@@ -94,7 +110,7 @@ let seq = 0;
 const id = () => `mock-${Date.now()}-${seq++}`;
 
 const state = {
-  swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null, firstPick: null as string | null,
+  plan: 'free' as Plan, swipesUsed: 0, audioUsed: 0, chatsUsed: 0, paused: false, feed: PEOPLE.map((p) => p.id) as string[], lastSwipe: null as string | null, firstPick: null as string | null,
   photos: [] as MeDto['photos'],
   photoCheck: 'none' as MeDto['photoCheck']['status'], checkSentAt: 0,
   matches: [] as (Match & { msgs: MessageDto[] })[],
@@ -112,10 +128,11 @@ state.matches.push({
   ],
 });
 
+const CALLS: Record<Plan, number> = { free: APP_CONFIG_DEFAULTS.audio_per_day, premium: APP_CONFIG_DEFAULTS.audio_per_day_premium, super_premium: APP_CONFIG_DEFAULTS.audio_per_day_super };
 function limits() {
   const t = new Date();
   t.setHours(24, 0, 0, 0);
-  return { swipes: { used: state.swipesUsed, limit: 20 }, audio: { used: state.audioUsed, limit: 5 }, chats: { used: state.chatsUsed, limit: 10 }, resetsAt: t.toISOString() };
+  return { swipes: { used: state.swipesUsed, limit: 20 }, audio: { used: state.audioUsed, limit: CALLS[state.plan] }, chats: { used: state.chatsUsed, limit: 10 }, resetsAt: t.toISOString() };
 }
 function addMatch(pid: string, source: 'swipe' | 'audio' | 'chat') {
   const p = person(pid);
@@ -154,6 +171,7 @@ export const mockBackend: Backend = {
     return {
       userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: mine.ageCheck, profile: { ...mine.profile },
       photos: state.photos, photoCheck: { enabled: true, status: state.photoCheck, reason: null }, prompts: mine.prompts, interests: mine.interests, preferences: mine.preferences && { ...mine.preferences, paused: state.paused },
+      plan: { current: state.plan, endsAt: null, superEndsAt: null, callsPerDay: CALLS },
       consentsCurrent: mine.consents, missing: missing(), notice: null, limits: limits(),
     };
   },
@@ -182,9 +200,12 @@ export const mockBackend: Backend = {
     await wait(150);
     mine.interests = ids.map((i) => INTERESTS.find((x) => x.id === i)!);
   },
+  tryPlan: (plan) => void (state.plan = plan),
   async savePreferences(p) {
     await wait(150);
-    mine.preferences = { showGenders: ['man', 'woman', 'non_binary'], ageMin: 18, ageMax: 99, intents: [], cityIds: [], ...mine.preferences, ...p };
+    const locked = lockedFilter(p, state.plan);
+    if (locked) throw new ApiError(403, 'NOT_ELIGIBLE', `This filter comes with ${PlanLabel[locked.plan]}`, false, 'mock', 'PLAN_REQUIRED');
+    mine.preferences = { showGenders: ['man', 'woman', 'non_binary'], ageMin: 18, ageMax: 99, ...EVERYONE, ...mine.preferences, ...p };
   },
   async acceptConsents() {
     await wait(150);
@@ -262,6 +283,7 @@ export const mockBackend: Backend = {
   appeal: async () => wait(300),
   async liveJoin(mode) {
     await wait(200);
+    if (mode === 'audio' && state.audioUsed >= CALLS[state.plan]) throw new ApiError(429, 'QUOTA_EXCEEDED', "You've used today's sessions. More at midnight.", false, 'mock');
     state.queue = { mode, joinedAt: Date.now(), with: livePartner(mode) };
   },
   liveLeaveQueue: async () => void (state.queue = null),
@@ -323,7 +345,7 @@ export const mockBackend: Backend = {
     s.state = 'decided';
     return { matched: true, matchId: s.matchId };
   },
-  matchAnswers: async () => ({ answers: { ...mine.answers }, priorities: [...mine.priorities], privateAnswers: mine.privateAnswers }),
+  matchAnswers: async () => ({ answers: { ...mine.answers }, priorities: [...mine.priorities], privateAnswers: mine.privateAnswers, religion: mine.religion }),
   async saveMatchAnswers(b) {
     await wait(150);
     mine.answers = Object.fromEntries(b.answers.map((a) => [a.questionId, a.optionIds]));
@@ -336,6 +358,14 @@ export const mockBackend: Backend = {
   async deletePrivateAnswers() {
     await wait(150);
     mine.privateAnswers = null;
+  },
+  async saveReligion(religion) {
+    await wait(150);
+    mine.religion = religion;
+  },
+  async deleteReligion() {
+    await wait(150);
+    mine.religion = null;
   },
   // Demo mode holds no data, so there is nothing to download.
   async requestExport() {

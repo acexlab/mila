@@ -11,6 +11,7 @@ export type ErrorCode = (typeof ErrorCode)[number];
 export const NotEligibleReason = [
   'PROFILE_INCOMPLETE', 'AGE_CHECK_REQUIRED', 'UNDERAGE', 'CONSENT_REQUIRED', 'RESTRICTED', 'PAUSED',
   'PHOTOS_REQUIRED', 'APP_CHECK_FAILED', 'LOGIN_DISABLED', 'ACCOUNT_INACTIVE',
+  'PLAN_REQUIRED',
 ] as const;
 export type NotEligibleReason = (typeof NotEligibleReason)[number];
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UserRole, type ModAction } from './enums';
 import { SELFIE_REJECT_REASONS } from './photo-check';
 import { phoneE164 } from './schemas';
+import type { PaidPlan } from './plans';
 
 // Requests and answers of the admin console (S04). The API builds every answer explicitly.
 const reason = z.string().trim().min(3).max(500);
@@ -59,7 +60,7 @@ export const adminStaffChangeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('disable'), code: totp }),
 ]);
 export const ADMIN_USER_FILTERS = ['active', 'unfinished', 'limited', 'banned', 'deleted'] as const;
-export const ADMIN_PREMIUM_FILTERS = ['active', 'ending', 'ended', 'never'] as const;
+export const ADMIN_PREMIUM_FILTERS = ['active', 'super', 'ending', 'ended', 'never'] as const;
 export const adminUsersQuerySchema = z.object({
   q: z.string().trim().max(20).optional(),
   status: z.enum(ADMIN_USER_FILTERS).optional(),
@@ -70,6 +71,7 @@ export const adminUsersQuerySchema = z.object({
 export const adminPremiumSchema = z.object({
   /** Made by the browser, so a double tap adds the time once. */
   id: z.uuid(),
+  plan: z.enum(['premium', 'super_premium']),
   days: z.number().int().min(1).max(366),
   /** Money that already arrived outside the app. Without it, the time is free. */
   paid: z.object({
@@ -219,19 +221,24 @@ export interface AdminUserRow {
   finished: boolean;
   createdAt: string;
   lastActiveAt: string | null;
-  premium: { state: PremiumState; endsAt: string | null };
+  /** plan is null when it is over. endsAt is the end of all paid time together. */
+  premium: { state: PremiumState; plan: PaidPlan | null; endsAt: string | null };
 }
 export interface AdminUsersDto extends AdminPage<AdminUserRow> {
   total: number;
 }
 export interface AdminPremiumDto {
   state: PremiumState;
+  plan: PaidPlan | null;
   endsAt: string | null;
-  history: { id: string; kind: 'paid' | 'free' | 'cancelled'; days: number | null; rupees: number | null; reference: string | null; note: string; by: string | null; createdAt: string }[];
+  /** While it is on. Premium follows if endsAt is later. */
+  superEndsAt: string | null;
+  history: { id: string; kind: 'paid' | 'free' | 'cancelled'; plan: PaidPlan | null; days: number | null; rupees: number | null; reference: string | null; note: string; by: string | null; createdAt: string }[];
 }
 export interface AdminStatsDto {
   people: { total: number; finished: number; newToday: number; newThisWeek: number; activeToday: number; activeThisWeek: number; restricted: number; banned: number };
   /** The last 7 days. */
   week: { matches: number; audio: number; chats: number };
-  premium: { active: number; ending: number; ended: number; rupeesThisMonth: number };
+  /** super: how many of the active ones have Super Premium. */
+  premium: { active: number; super: number; ending: number; ended: number; rupeesThisMonth: number };
 }

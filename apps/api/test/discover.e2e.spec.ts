@@ -18,7 +18,7 @@ describe('D01 quotas, D02 candidates, D03 swipes, C02 chat, S01 safety', () => {
     const notInterestedInMe = await makeUser(ctx, { gender: 'woman', show: ['woman'], age: 25 });
     const tooOld = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 35 });
     const iAmTooOld = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 24, ageMax: 25 });
-    const otherCityOnly = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 25, city: 'Thrissur', cityPrefs: ['Thrissur'] });
+    const otherCityOnly = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 25, city: 'Thrissur', cityPrefs: ['Thrissur'], plan: 'premium' });
     const onePhoto = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 25, photos: 1 });
     const paused = await makeUser(ctx, { gender: 'woman', show: ['man'], age: 25 });
     await ctx.prisma.preference.update({ where: { userId: paused.userId }, data: { paused: true } });

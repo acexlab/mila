@@ -229,7 +229,7 @@ export const PRIVATE_QUESTIONS: MatchQuestion[] = [
     ],
   },
   {
-    id: 'faith', topic: 'Faith', title: 'How big a part does faith play in your life?', hint: "We don't ask which one.", fit: 'scale', max: 1,
+    id: 'faith', topic: 'Faith', title: 'How big a part does faith play in your life?', fit: 'scale', max: 1,
     options: [
       { id: 'central', label: 'Big', recap: '' },
       { id: 'some', label: 'Some', recap: '' },

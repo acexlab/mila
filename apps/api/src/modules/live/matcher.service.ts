@@ -94,7 +94,7 @@ export class MatcherService {
       let bestScore = -1;
       for (const b of waiting) {
         if (b.userId === a.userId || paired.has(b.userId) || banned.has(k(a.userId, b.userId))) continue;
-        if (!compatible(a, b, now)) continue;
+        if (!compatible(a, b)) continue;
         const sc = pairScore(a, b, now);
         if (sc > bestScore) {
           best = b;

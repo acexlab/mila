@@ -1,5 +1,5 @@
 import type {
-  GrievanceDto, LegalContact, LegalDoc, LegalDocument, LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PhotoCheckStartDto, PublicProfileDto, TokenPair,
+  GrievanceDto, LegalContact, LegalDoc, LegalDocument, LimitsDto, LiveSessionDto, MatchAnswersDto, MatchAnswersPutInput, MatchSummaryDto, MeDto, MessageDto, PhotoCheckStartDto, Plan, PreferencesPatchInput, PublicProfileDto, TokenPair,
 } from '@mila/shared';
 
 export type { PhotoCheckStartDto, LimitsDto, LiveSessionDto, MatchSummaryDto, MeDto, MessageDto, PublicProfileDto, TokenPair };
@@ -64,7 +64,10 @@ export interface Backend {
   saveProfile(p: { firstName?: string; gender?: string; intent?: string; cityId?: number }): Promise<void>;
   savePrompts(p: { promptId: number; answer: string }[]): Promise<void>;
   saveInterests(ids: number[]): Promise<void>;
-  savePreferences(p: { showGenders?: string[]; ageMin?: number; ageMax?: number; intents?: string[]; cityIds?: number[] }): Promise<void>;
+  /** The server refuses a filter that the person's plan does not include. */
+  savePreferences(p: PreferencesPatchInput): Promise<void>;
+  /** Demo only: switches the plan, so every one can be tried without paying. */
+  tryPlan?(plan: Plan): void;
   acceptConsents(): Promise<void>;
   uploadPhoto(uri: string, position: number): Promise<void>;
   /** Records the consent the person just gave and picks the pose. */
@@ -110,4 +113,7 @@ export interface Backend {
   /** Saving records the consent the person just gave; deleting withdraws it. */
   savePrivateAnswers(answers: MatchAnswersPutInput['answers']): Promise<void>;
   deletePrivateAnswers(): Promise<void>;
+  /** Same for religion, which has a consent of its own. */
+  saveReligion(religion: string): Promise<void>;
+  deleteReligion(): Promise<void>;
 }

@@ -17,7 +17,7 @@ describe('Personal questions and what they change', () => {
     const u = await man();
     const put = (body: object) => ctx.http.put('/v1/me/match-answers').set(u.auth).send(body);
     const r = await put({ answers: [{ questionId: 'sunday', optionIds: ['home'] }, { questionId: 'care', optionIds: ['time', 'food'] }], priorities: ['care'] }).expect(200);
-    expect(r.body).toEqual({ answers: { sunday: ['home'], care: ['time', 'food'] }, priorities: ['care'], privateAnswers: null });
+    expect(r.body).toEqual({ answers: { sunday: ['home'], care: ['time', 'food'] }, priorities: ['care'], privateAnswers: null, religion: null });
     await put({ answers: [{ questionId: 'sunday', optionIds: ['drive'] }], priorities: [] }).expect(200);
     expect((await ctx.http.get('/v1/me/match-answers').set(u.auth).expect(200)).body.answers).toEqual({ sunday: ['drive'] });
     await put({ answers: [{ questionId: 'faith', optionIds: ['central'] }], priorities: [] }).expect(400); // private ones have their own route

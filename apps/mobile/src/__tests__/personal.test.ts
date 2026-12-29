@@ -23,7 +23,7 @@ describe('demo: a new account is personal from the first card', () => {
     await b.saveInterests(cat.interests.slice(0, 3).map((i) => i.id));
     expect(await next()).toBe('/(onboarding)/prefs');
     await b.saveProfile({ gender: 'woman', intent: 'long_term', cityId: 1 });
-    await b.savePreferences({ showGenders: ['man'], ageMin: 21, ageMax: 32, intents: [], cityIds: [1] });
+    await b.savePreferences({ showGenders: ['man'], ageMin: 21, ageMax: 32 });
     expect(await next()).toBe('/(onboarding)/questions');
     await answerLike({ sunday: 'family', recharge: 'crowd', texting: 'call', care: 'food', laugh: 'dialogues', language: 'malayalam', late_talk: 'plans', payday: 'treat' });
     expect(await next()).toBe('/(onboarding)/consent');

@@ -1,4 +1,4 @@
-import { PHOTO_CHECK_CONSENT_VERSION, PRIVATE_ANSWERS_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
+import { PHOTO_CHECK_CONSENT_VERSION, PRIVATE_ANSWERS_CONSENT_VERSION, RELIGION_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
 import { confirmSms, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
@@ -122,6 +122,8 @@ export const httpBackend: Backend = {
   saveMatchAnswers: async (b) => void (await api('/v1/me/match-answers', { method: 'PUT', body: b })),
   savePrivateAnswers: async (answers) => void (await api('/v1/me/private-answers', { method: 'PUT', body: { consentVersion: PRIVATE_ANSWERS_CONSENT_VERSION, answers } })),
   deletePrivateAnswers: async () => void (await api('/v1/me/private-answers', { method: 'DELETE' })),
+  saveReligion: async (religion) => void (await api('/v1/me/religion', { method: 'PUT', body: { consentVersion: RELIGION_CONSENT_VERSION, religion } })),
+  deleteReligion: async () => void (await api('/v1/me/religion', { method: 'DELETE' })),
 };
 
 export { API_URL };

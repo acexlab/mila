@@ -151,7 +151,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
   },
   "privacy": {
     "title": "Privacy Notice",
-    "version": "2026-12-29",
+    "version": "2026-12-30",
     "draft": true,
     "sections": [
       {
@@ -172,10 +172,11 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
               "Your profile: first name, gender, city, what you are looking for, photos, answers to prompts and interests.",
               "Your matching answers: what you tell us about your personality and the kind of relationship you want, and which answers matter most to you. We use them to choose and order the people you meet, and to suggest things to talk about.",
               "Only if you agree to it separately: your answers about faith, children, smoking and drinking. We use them only for matching and never show them to anyone. You can delete them at any time under You, then Private answers, and MILA works without them. We keep a record that you agreed or withdrew, without the answers.",
+              "Only if you agree to it separately: your religion. It is never written on your profile. We use it for one thing: members with Super Premium can choose to meet only people of certain religions. Someone who uses that filter can work out your answer from the fact that they see you. You can delete it at any time under You, then Religion, and MILA works without it. We keep a record that you agreed or withdrew, without the answer.",
               "Only if you ask for the blue check and agree to it separately: a selfie in a pose we choose. Our staff compare it with your profile photos by eye. We use no face recognition, and we send it to no other company for checking. MILA works without it.",
-              "Your preferences: the genders, ages, cities and intentions you want to see. These can suggest your sexual orientation, so we use them only to choose whom to show you, and never show them to anyone.",
+              "Your filters: the genders and ages you want to see, and with a paid plan also cities, intentions, interests, the blue check, religions and shared answers. These can suggest things about you, such as your sexual orientation or beliefs, so we use them only to choose whom to show you, and never show them to anyone.",
               "What you do in MILA: likes and passes, matches, messages, random chat lines, your choices after a call or chat, blocks and reports.",
-              "If you have premium: when it started and ends, what you paid, and the payment reference.",
+              "If you have Premium or Super Premium: which plan, when it started and ends, what you paid, and the payment reference.",
               "Technical data: device type, sign-in times, IP address, and a code that lets us send notifications to your phone."
             ]
           },
@@ -214,7 +215,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
           {
             "list": [
               "Other members see your first name, age, city, intention, photos, prompts and interests. In audio match and random chat they see only a blurred photo until you match.",
-              "When you and another member gave the same matching answer, both of you can see that you share it, in Discover, in calls and chats, and after you match. Nobody sees your other answers.",
+              "When you and another member gave the same matching answer, both of you can see that you share it, in Discover, in calls and chats, and after you match. A member with Super Premium can also choose to meet only people who gave the same answer as they did. Nobody sees your other answers.",
               "If you have the blue check, other members see only the check, never your selfie. It means your photos matched a selfie, not that we checked your age or identity.",
               "Our staff see your selfie when they check it, and each time is logged.",
               "People you match with see the messages you send them.",
@@ -245,7 +246,7 @@ export const LEGAL_DOCS: Record<LegalDoc, LegalDocument> = {
             ]
           },
           {
-            "p": "When you delete your account, your profile disappears at once, and any selfie is deleted. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints, premium payment records and security logs under a code instead of your phone number, to protect others and meet legal duties."
+            "p": "When you delete your account, your profile disappears at once, and any selfie is deleted. After 30 days we erase your phone number, date of birth, photos, profile, matching answers, religion, preferences, likes and messages. We keep reports and the evidence attached to them, moderation decisions, complaints, premium payment records and security logs under a code instead of your phone number, to protect others and meet legal duties."
           }
         ]
       },
