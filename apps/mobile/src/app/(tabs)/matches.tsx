@@ -6,6 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { backend } from '../../api';
 import { Gradient, Group, Loading, T } from '../../components/ui';
+import { PushPrompt } from '../../features/push/PushPrompt';
 import { timeAgo } from '../../lib/format';
 import { src } from '../../lib/img';
 import { qk } from '../../state/queries';
@@ -26,6 +27,7 @@ export default function Matches() {
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 24, gap: 18 }}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
       <T v="large" accessibilityRole="header">Matches</T>
+      {all.length ? <PushPrompt /> : null}
       {q.isLoading ? <Loading /> : null}
       {fresh.length ? (
         <View style={{ gap: 8 }}>

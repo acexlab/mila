@@ -1,6 +1,6 @@
 /* Offline sample data (EXPO_PUBLIC_MOCK=1) so screens can be built without the API.
    Mirrors the prototype's people and flows. The server stays the authority in real mode. */
-import { affinity, SELFIE_POSE_IDS, ageFromBirthDate, commonGround, icebreakers, MIN_MATCH_ANSWERS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
+import { affinity, ageFromBirthDate, commonGround, icebreakers, LEGAL_DOCS, LEGAL_VERSIONS, MIN_MATCH_ANSWERS, SELFIE_POSE_IDS, type Answers, type MatchProfile, type MeDto, type MessageDto } from '@mila/shared';
 import type { Backend, Card, ChatLine, LiveCurrent, LiveSession, Match, Mode } from './types';
 import { ApiError } from './errors';
 
@@ -200,7 +200,7 @@ export const mockBackend: Backend = {
     return {
       userId: 'me', phone: '+919847012345', status: 'active', role: 'user', ageCheck: mine.ageCheck, profile: { ...mine.profile },
       photos: state.photos, photoCheck: { enabled: true, status: state.photoCheck, reason: null }, prompts: mine.prompts, interests: mine.interests, preferences: mine.preferences && { ...mine.preferences, paused: state.paused },
-      consentsCurrent: mine.consents, missing: missing(), limits: limits(),
+      consentsCurrent: mine.consents, missing: missing(), notice: null, limits: limits(),
     };
   },
   catalog: async () => ({
@@ -208,7 +208,7 @@ export const mockBackend: Backend = {
     prompts: PROMPTS.map((text, i) => ({ id: i + 1, text })),
     interests: INTERESTS,
   }),
-  legalVersions: async () => ({ terms: '2026-12-01', privacy: '2026-12-01', guidelines: '2026-12-01' }),
+  legal: async () => ({ versions: LEGAL_VERSIONS, contact: null, texts: LEGAL_DOCS }),
   async ageCheck(birthDate) {
     await wait(500);
     const age = ageFromBirthDate(birthDate);
@@ -304,6 +304,8 @@ export const mockBackend: Backend = {
   setPaused: async (p) => void (state.paused = p),
   deleteAccount: async () => wait(300),
   grievance: async () => wait(300),
+  grievances: async () => [],
+  appeal: async () => wait(300),
   async liveJoin(mode) {
     await wait(200);
     state.queue = { mode, joinedAt: Date.now(), with: livePartner(mode) };

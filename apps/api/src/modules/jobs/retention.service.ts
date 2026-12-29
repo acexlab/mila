@@ -21,6 +21,7 @@ export class RetentionService {
       WHERE m.session_id = s.id AND COALESCE(s.ended_at, s.created_at) < ${ago(30 * 24)}
         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.context_id = s.id)`;
     const sessions = await this.prisma.authSession.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: ago(24 * 30) } }] } });
+    await this.prisma.staffSession.deleteMany({ where: { expiresAt: { lt: now } } });
     const outbox = await this.prisma.outboxEvent.deleteMany({ where: { publishedAt: { lt: ago(24 * 7) } } });
     const exports = await this.exports.deleteExpired(now);
     const selfies = await this.photoCheck.cleanUp(now);
@@ -30,7 +31,7 @@ export class RetentionService {
     return r;
   }
 
-  /** Deleted accounts: profile, photos, prompts, interests, messages removed; reports and audit keep the pseudonymous id. */
+  /** Deleted accounts: profile, photos, prompts, interests, swipes, birth date, messages removed; reports and audit keep the pseudonymous id. */
   async purgeDeleted(before: Date) {
     const users = await this.prisma.user.findMany({ where: { status: 'deleted', deletedAt: { lt: before } }, select: { id: true } });
     for (const { id } of users) {
@@ -42,6 +43,10 @@ export class RetentionService {
         this.prisma.photoCheck.deleteMany({ where: { userId: id, selfieKey: null, uploadKey: null } }),
         this.prisma.profilePrompt.deleteMany({ where: { userId: id } }),
         this.prisma.userInterest.deleteMany({ where: { userId: id } }),
+        this.prisma.ageVerification.deleteMany({ where: { userId: id } }), // holds the birth date
+        this.prisma.swipe.deleteMany({ where: { actorId: id } }),
+        this.prisma.block.deleteMany({ where: { blockerId: id } }),
+        this.prisma.dailyUsage.deleteMany({ where: { userId: id } }),
         this.prisma.matchAnswer.deleteMany({ where: { userId: id } }),
         this.prisma.privateAnswerConsent.deleteMany({ where: { userId: id } }), // takes the private answers with it
         this.prisma.preference.deleteMany({ where: { userId: id } }),

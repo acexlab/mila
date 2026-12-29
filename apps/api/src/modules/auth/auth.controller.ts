@@ -15,16 +15,11 @@ import { AuthService } from './auth.service';
 export class AuthController {
   constructor(private readonly auth: AuthService, @Inject(ENV) private readonly env: Env) {}
 
-  private otpOn() {
-    // OTP endpoints don't exist unless enabled (404, same as an unknown route).
-    if (!this.env.AUTH_PROVIDERS.includes('otp')) throw new NotFoundException();
-  }
 
   @Post('otp/start')
   @HttpCode(200)
   @UseGuards(AppCheckGuard)
   start(@Body(zbody(otpStartSchema)) b: OtpStartInput, @Req() req: Request) {
-    this.otpOn();
     return this.auth.startOtp(b.phone, req.ip);
   }
 
@@ -32,7 +27,8 @@ export class AuthController {
   @HttpCode(200)
   @UseGuards(AppCheckGuard)
   verify(@Body(zbody(otpVerifySchema)) b: OtpVerifyInput, @Req() req: Request) {
-    this.otpOn();
+    // Doesn't exist unless enabled (404, same as an unknown route).
+    if (!this.env.AUTH_PROVIDERS.includes('otp')) throw new NotFoundException();
     return this.auth.verifyOtp(b.phone, b.code, { deviceId: b.deviceId, platform: b.platform, userAgent: req.header('user-agent'), ip: req.ip });
   }
 

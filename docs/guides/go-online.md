@@ -25,7 +25,8 @@ app that connects to it.
    [![Deploy to Oracle Cloud](https://oci-resourcemanager-plugin.plugins.oci.oraclecloud.com/latest/deploy-to-oracle-cloud.svg)](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/acexlab/mila/raw/main/infra/beta/oracle-stack.zip)
 
 2. Accept the terms, then tap **Next**.
-3. Enter a **test sign-in code**: 6 digits you choose. Tap **Next**.
+3. Enter a **test sign-in code**: 6 digits you choose. Enter a **first admin website password** too, if you want to
+   try the moderators' website (step 5). Tap **Next**.
 4. Keep **Run apply** ticked and tap **Create**.
 5. When it says *Succeeded*, open **Outputs** (or *Application information*) and copy the **Server address**.
    It looks like `https://api.1-2-3-4.sslip.io`.
@@ -66,6 +67,14 @@ both phones on mobile data and Wi-Fi off.
 Each person has 5 audio matches a day, and the same two people aren't paired again for 24 hours. For another
 two-phone call the same day, use new accounts.
 
+## 5. Try the moderators' website (optional)
+
+1. Open the **Admin website** link from the stack's **Outputs** (the server address followed by `/admin/`).
+2. Sign in as `admin` with the password you typed in step 2, and leave the code empty.
+3. Add MILA to an authenticator app such as Google Authenticator, type the code it shows, and choose your own password.
+
+To see a case, report someone in the app: the report appears under **Reports**.
+
 ## Running the server
 
 Commands need access to the server. Add an SSH key when you create the stack, then connect from
@@ -76,6 +85,7 @@ cd /opt/mila/infra/beta
 sudo docker compose stop bots-audio bots-chat        # optional: turn the bots off ("start" brings them back)
 sudo docker compose ps                               # what is running
 sudo tail -50 /var/log/mila-setup.log                # how the installation went
+sudo docker compose run --rm tooling pnpm staff list # who can use the admin website; also: create, reset, disable
 sudo bash bootstrap.sh                               # update to the newest code; keeps data and secrets
 ```
 

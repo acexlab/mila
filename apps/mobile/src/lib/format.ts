@@ -13,6 +13,9 @@ export const digits = (s: string) => s.replace(/\D/g, '').slice(0, 10);
 export const prettyPhone = (d: string) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
 export const isIndianMobile = (d: string) => /^[6-9]\d{9}$/.test(d);
 
+/** "27 December" in the person's own time zone. */
+export const dayMonth = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+
 export const timeAgo = (iso: string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   if (m < 1) return 'now';

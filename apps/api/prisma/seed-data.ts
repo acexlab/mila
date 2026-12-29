@@ -33,7 +33,7 @@ export async function seedBase(prisma: PrismaClient) {
     await prisma.legalDocument.updateMany({ where: { doc, current: true, NOT: { version } }, data: { current: false } });
     await prisma.legalDocument.upsert({
       where: { doc_version: { doc, version } },
-      create: { doc, version, title: titles[doc], url: `https://mila.app/legal/${doc}/${version}`, current: true },
+      create: { doc, version, title: titles[doc], url: `/legal/${doc}`, current: true },
       update: { current: true },
     });
   }

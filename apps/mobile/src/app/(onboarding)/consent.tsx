@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { ApiError, backend } from '../../api';
 import { Bottom, Button, Group, NavBar, Progress, Switch, T } from '../../components/ui';
 import { Icon, type IconName } from '../../components/Icon';
+import { LegalLinks } from '../../features/legal/LegalLinks';
 import { qk, useMe } from '../../state/queries';
 import { brand, useTheme } from '../../theme';
 
@@ -46,6 +47,7 @@ export default function Consent() {
             </View>
           </View>
         ))}
+        <LegalLinks />
         <Group>
           <Pressable onPress={() => setAgree((a) => !a)} accessibilityRole="switch" accessibilityState={{ checked: agree }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>

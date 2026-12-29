@@ -65,7 +65,13 @@ export class PushService {
     const note = PushService.safePayload(type);
     if (!note || userIds.length === 0) return 0;
     try {
-      const rows = await this.prisma.pushToken.findMany({ where: { userId: { in: userIds } }, select: { token: true } });
+      // Only phones that are still signed in, so nobody reads the notifications of the person before them.
+      const live = await this.prisma.authSession.findMany({
+        where: { userId: { in: userIds }, revokedAt: null, rotatedAt: null, expiresAt: { gt: new Date() } }, select: { familyId: true },
+      });
+      const rows = await this.prisma.pushToken.findMany({
+        where: { userId: { in: userIds }, familyId: { in: live.map((s) => s.familyId) } }, select: { token: true },
+      });
       if (!rows.length) return 0;
       const dead = await this.sender.send(rows.map((r) => r.token), note);
       if (dead.length) await this.prisma.pushToken.deleteMany({ where: { token: { in: dead } } });

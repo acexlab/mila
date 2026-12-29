@@ -148,7 +148,7 @@ export class ExportService {
       blocksYouMade: u.blocksMade.map((b) => ({ at: b.createdAt })),
       reportsYouMade: u.reportsMade.map((r) => ({ reason: r.reason, details: r.details, at: r.createdAt })),
       restrictionsOnYou: actions.map((a) => ({ action: a.action, at: a.createdAt, expiresAt: a.expiresAt })),
-      requestsYouSent: u.grievances.map((g) => ({ category: g.category, message: g.message, status: g.status, at: g.createdAt })),
+      requestsYouSent: u.grievances.map((g) => ({ category: g.category, message: g.message, status: g.status, answer: g.response, at: g.createdAt })),
     };
   }
 }

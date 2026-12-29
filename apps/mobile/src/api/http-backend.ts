@@ -1,5 +1,6 @@
-import { LEGAL_VERSIONS, PHOTO_CHECK_CONSENT_VERSION, PRIVATE_ANSWERS_CONSENT_VERSION, type TokenPair } from '@mila/shared';
+import { PHOTO_CHECK_CONSENT_VERSION, PRIVATE_ANSWERS_CONSENT_VERSION, type OtpStartResult, type TokenPair } from '@mila/shared';
 import { Platform } from 'react-native';
+import { confirmSms, forgetSms, onSmsRead, sendSms, smsProof } from '../lib/firebase';
 import { api, refreshOnce, saveSession } from './client';
 import { API_URL } from './config';
 import { ApiError } from './errors';
@@ -8,20 +9,46 @@ import type { Backend } from './types';
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
+/** The number whose code comes by SMS. The server decides, because test numbers use its own code. */
+let smsTo: string | null = null;
+let trading: Promise<TokenPair> | null = null;
+/** Trades Firebase's proof of the number for our own session. One at a time: Android may read the SMS while someone types it. */
+const signInWithProof = () =>
+  (trading ??= (async () => {
+    const pair = await api<TokenPair>('/v1/auth/firebase', {
+      method: 'POST', auth: false, body: { idToken: await smsProof(), deviceId: await tokens.deviceId(), platform },
+    });
+    await saveSession(pair);
+    await forgetSms();
+    return pair;
+  })().finally(() => (trading = null)));
+
 async function put(to: { uploadUrl: string; headers: Record<string, string> }, body: Blob) {
   const r = await fetch(to.uploadUrl, { method: 'PUT', headers: to.headers, body });
   if (!r.ok) throw new ApiError(r.status, 'DEPENDENCY_DOWN', 'Upload failed. Try again.', true, 'upload');
 }
 
 export const httpBackend: Backend = {
-  startOtp: (phone) => api('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false }),
+  async startOtp(phone) {
+    const r = await api<OtpStartResult>('/v1/auth/otp/start', { method: 'POST', body: { phone }, auth: false });
+    smsTo = r.via === 'sms' ? phone : null;
+    if (r.via === 'code') return { devCode: r.devCode };
+    await sendSms(phone, r.firebase);
+    return {};
+  },
   async verifyOtp(phone, code) {
+    if (smsTo === phone) {
+      await confirmSms(phone, code);
+      return signInWithProof();
+    }
     const pair = await api<TokenPair>('/v1/auth/otp/verify', {
       method: 'POST', auth: false, body: { phone, code, deviceId: await tokens.deviceId(), platform },
     });
     await saveSession(pair);
     return pair;
   },
+  onAutoSignIn: (done) => onSmsRead(() => void signInWithProof().then(done, () => undefined)),
+  savePushToken: async (token) => void (await api('/v1/me/push-tokens', { method: 'POST', body: { token, platform } })),
   async restore() {
     if (!(await tokens.getRefresh())) return false;
     try {
@@ -36,14 +63,14 @@ export const httpBackend: Backend = {
   },
   me: () => api('/v1/me'),
   catalog: () => api('/v1/catalog', { auth: false }),
-  legalVersions: async () => (await api<{ versions: typeof LEGAL_VERSIONS }>('/v1/legal/current', { auth: false })).versions,
+  legal: () => api('/v1/legal/current', { auth: false }),
   ageCheck: async (birthDate) => void (await api('/v1/me/age-check/start', { method: 'POST', body: { birthDate } })),
   saveProfile: async (p) => void (await api('/v1/me/profile', { method: 'PATCH', body: p })),
   savePrompts: async (prompts) => void (await api('/v1/me/prompts', { method: 'PUT', body: { prompts } })),
   saveInterests: async (interestIds) => void (await api('/v1/me/interests', { method: 'PUT', body: { interestIds } })),
   savePreferences: async (p) => void (await api('/v1/me/preferences', { method: 'PATCH', body: p })),
   async acceptConsents() {
-    const v = await this.legalVersions();
+    const v = (await this.legal()).versions;
     await api('/v1/me/consents', { method: 'POST', body: { consents: Object.entries(v).map(([doc, version]) => ({ doc, version })) } });
   },
   async uploadPhoto(uri, position) {
@@ -75,6 +102,8 @@ export const httpBackend: Backend = {
     await tokens.clear();
   },
   grievance: async (p) => void (await api('/v1/me/grievances', { method: 'POST', body: p })),
+  grievances: () => api('/v1/me/grievances'),
+  appeal: async (message) => void (await api('/v1/me/appeals', { method: 'POST', body: { message } })),
   requestExport: () => api('/v1/me/export', { method: 'POST' }),
   exportStatus: () => api('/v1/me/export'),
   liveJoin: async (mode) => void (await api(`/v1/live/${mode}/join`, { method: 'POST' })),

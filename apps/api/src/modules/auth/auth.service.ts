@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, type Platform } from '@prisma/client';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, REFRESH_TOKEN_TTL_DAYS, phoneE164, type TokenPair } from '@mila/shared';
+import { isIPv6 } from 'node:net';
+import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, REFRESH_TOKEN_TTL_DAYS, phoneE164, type OtpStartResult, type TokenPair } from '@mila/shared';
 import { AppError, notEligible } from '../../common/errors';
 import { newId } from '../../common/ids';
 import { ENV, type Env } from '../../config/env';
@@ -42,12 +43,29 @@ export class AuthService {
     return createHmac('sha256', this.env.OTP_PEPPER).update(`${phoneHash}:${challengeId}:${code}`).digest('hex');
   }
 
-  // ---------------- OTP (local dev / fallback) ----------------
-  async startOtp(phone: string, ip?: string): Promise<{ expiresInSeconds: number; devCode?: string }> {
+  /**
+   * Real numbers get an SMS when Firebase is on. The shared test code then works for the fake people only: with it,
+   * any tester could sign in as any real person.
+   */
+  private bySms(phone: string) {
+    if (!this.env.AUTH_PROVIDERS.includes('firebase')) return false;
+    if (!this.env.AUTH_PROVIDERS.includes('otp')) return true;
+    return !!this.env.TEST_LOGIN_CODE && !SEED_PHONE.test(phone);
+  }
+
+  /** Asked before every code, also when Firebase sends it, so the limits and the off switch cover SMS too. */
+  async startOtp(phone: string, ip?: string): Promise<OtpStartResult> {
     await this.assertLoginEnabled();
     const phoneHash = this.phones.hash(phone);
     await this.rl.enforce(`otp:phone:${phoneHash}`, 3, 600, 'Too many codes requested. Try again in a few minutes.');
-    if (ip) await this.rl.enforce(`otp:ip:${ip}`, 10, 3600);
+    if (ip) await this.rl.enforce(`otp:ip:${network(ip)}`, 10, 3600);
+    if (this.bySms(phone)) {
+      await this.rl.enforce(`sms:phone:${phoneHash}`, 6, 86400, 'Too many codes for this number today. Try again tomorrow.');
+      await this.rl.enforce('sms:all', await this.config.get('sms_per_day'), 86400, "We can't send more codes today. Try again tomorrow.");
+      const web = this.env.FIREBASE_WEB_CONFIG;
+      const emulator = this.env.FIREBASE_AUTH_EMULATOR_HOST;
+      return { via: 'sms', firebase: web ? { ...web, ...(emulator ? { emulator: `http://${emulator}` } : {}) } : null };
+    }
     const id = newId();
     // Staging testers share one code (env.ts refuses it in every other environment).
     const code = this.env.TEST_LOGIN_CODE ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -55,18 +73,19 @@ export class AuthService {
       data: { id, phoneHash, codeHash: this.codeHash(phoneHash, id, code), expiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000), ip },
     });
     await this.otp.send(phone, code);
-    return { expiresInSeconds: OTP_TTL_SECONDS, ...(this.env.DEV_OTP_ECHO && ['development', 'test'].includes(this.env.NODE_ENV) ? { devCode: code } : {}) };
+    return { via: 'code', expiresInSeconds: OTP_TTL_SECONDS, ...(this.env.DEV_OTP_ECHO && ['development', 'test'].includes(this.env.NODE_ENV) ? { devCode: code } : {}) };
   }
 
   async verifyOtp(phone: string, code: string, device: DeviceInfo): Promise<TokenPair> {
     await this.assertLoginEnabled();
     const phoneHash = this.phones.hash(phone);
     if (device.ip) await this.rl.enforce(`otpv:ip:${device.ip}`, 30, 3600);
+    const bad = () => new AppError('VALIDATION_FAILED', 'That code is not right or has expired', { reason: 'OTP_INVALID' });
+    if (this.bySms(phone)) throw bad();
     const ch = await this.prisma.otpChallenge.findFirst({
       where: { phoneHash, consumedAt: null },
       orderBy: { createdAt: 'desc' },
     });
-    const bad = () => new AppError('VALIDATION_FAILED', 'That code is not right or has expired', { reason: 'OTP_INVALID' });
     if (!ch || ch.expiresAt < new Date() || ch.attempts >= OTP_MAX_ATTEMPTS) throw bad();
     const expected = Buffer.from(ch.codeHash, 'hex');
     const actual = Buffer.from(this.codeHash(phoneHash, ch.id, code), 'hex');
@@ -94,7 +113,7 @@ export class AuthService {
   /** Scripts only (bots, audio check): a session for a fake user made by seed:dev. */
   async sessionForSeedUser(phone: string): Promise<TokenPair> {
     if (this.env.NODE_ENV === 'production') throw new Error('Not available in production');
-    if (!/^\+919999[09]\d{5}$/.test(phone)) throw new Error('Not a seed phone number');
+    if (!SEED_PHONE.test(phone)) throw new Error('Not a seed phone number');
     return this.loginByPhone(phone, { deviceId: 'seed-tooling', platform: 'android' }, 'tooling');
   }
 
@@ -195,6 +214,19 @@ export class AuthService {
     const r = await this.prisma.authSession.updateMany({ where: { userId, familyId, revokedAt: null }, data: { revokedAt: new Date() } });
     if (r.count === 0) throw new AppError('NOT_FOUND', 'Session not found');
   }
+}
+
+/** Numbers of the fake people made by seed:dev. */
+const SEED_PHONE = /^\+919999[09]\d{5}$/;
+
+/** One customer usually holds a whole IPv6 /64, so counting single addresses would limit nobody. */
+function network(ip: string): string {
+  if (!isIPv6(ip) || ip.startsWith('::ffff:')) return ip;
+  const [head = '', tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const full = tail === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right];
+  return full.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':');
 }
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');

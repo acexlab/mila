@@ -7,14 +7,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, backend } from '../../api';
 import { Sheet } from '../../components/Sheet';
 import { Button, Cell, Chip, Gradient, Group, IconTile, Input, Loading, Section, Switch, T } from '../../components/ui';
+import { ComplaintAnswers } from '../../features/legal/ComplaintAnswers';
+import { LegalLinks } from '../../features/legal/LegalLinks';
 import { PhotoCheckCard } from '../../features/photo-check/PhotoCheckCard';
 import { VerifiedBadge } from '../../features/photo-check/VerifiedBadge';
+import { PushCell } from '../../features/push/PushCell';
+import { NoticeCard } from '../../features/safety/NoticeCard';
 import { intentLabel } from '../../lib/format';
 import { qk, useMatchAnswers, useMe } from '../../state/queries';
 import { useSession } from '../../state/session';
 import { brand, font, useTheme } from '../../theme';
 
-type Cat = 'privacy' | 'safety' | 'account' | 'other';
+const CATS = { safety: 'Safety', intimate_image: 'Intimate image of me', privacy: 'Privacy', account: 'Account', other: 'Other' } as const;
+type Cat = keyof typeof CATS;
 
 export default function You() {
   const { c } = useTheme();
@@ -34,7 +39,7 @@ export default function You() {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.me }),
   });
   const del = useMutation({ mutationFn: () => backend.deleteAccount(), onSuccess: () => { setSheet(null); ended(); } });
-  const help = useMutation({ mutationFn: () => backend.grievance({ category: cat, message: msg.trim() }), onSuccess: () => { setSent(true); setMsg(''); } });
+  const help = useMutation({ mutationFn: () => backend.grievance({ category: cat, message: msg.trim() }), onSuccess: () => { setSent(true); setMsg(''); void qc.invalidateQueries({ queryKey: qk.grievances }); } });
 
   const data = useQuery({
     queryKey: ['export'], queryFn: () => backend.exportStatus(), enabled: sheet === 'data', staleTime: 0,
@@ -75,6 +80,7 @@ export default function You() {
           <Button kind="grey" compact title="Edit" style={{ paddingHorizontal: 4 }} onPress={() => router.push('/(onboarding)/profile')} />
         </Group>
 
+        {d.notice ? <NoticeCard notice={d.notice} /> : null}
         <PhotoCheckCard check={d.photoCheck} />
 
         <Section title="Today">
@@ -94,9 +100,14 @@ export default function You() {
             <Cell left={<IconTile name="eye" bg={brand.ink2} />} label="Pause my profile" right={<Switch on={paused} />} onPress={() => pause.mutate(!paused)} />
             <Cell left={<IconTile name="help" bg={brand.blue} />} label="Help and grievances" onPress={() => { setSent(false); setSheet('help'); }} />
             <Cell left={<IconTile name="shield" bg={brand.tint} />} label="Download my data" onPress={() => setSheet('data')} />
+            <PushCell />
           </Group>
         </Section>
         {pause.error ? <T v="foot" color={brand.red}>{ApiError.message(pause.error)}</T> : null}
+
+        <Section title="Legal">
+          <LegalLinks contact />
+        </Section>
 
         <Group>
           <Cell first center label="Sign Out" color={brand.tint} onPress={() => void signOut()} />
@@ -130,22 +141,23 @@ export default function You() {
         <Button kind="plain" title="Close" onPress={() => setSheet(null)} />
       </Sheet>
 
-      <Sheet open={sheet === 'help'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'help'} onClose={() => setSheet(null)} scroll>
         <T v="title3" style={{ textAlign: 'center' }}>Help and grievances</T>
         {sent ? (
           <>
-            <T v="sub" style={{ textAlign: 'center' }}>Got it. Our grievance officer will review it and reply to you.</T>
+            <T v="sub" style={{ textAlign: 'center' }}>Got it. Our grievance officer will answer here within {cat === 'intimate_image' ? '2 hours' : '7 days'}.</T>
             <Button kind="grey" title="Done" onPress={() => setSheet(null)} />
           </>
         ) : (
           <>
             <T v="foot" style={{ textAlign: 'center' }}>Tell us what happened. A person reads every message.</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {(['safety', 'privacy', 'account', 'other'] as Cat[]).map((k) => <Chip key={k} label={k[0]!.toUpperCase() + k.slice(1)} on={cat === k} onPress={() => setCat(k)} />)}
+              {(Object.keys(CATS) as Cat[]).map((k) => <Chip key={k} label={CATS[k]} on={cat === k} onPress={() => setCat(k)} />)}
             </View>
             <Input value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder="At least 10 characters" style={{ minHeight: 110, paddingTop: 14, textAlignVertical: 'top' }} accessibilityLabel="Message" />
             {help.error ? <T v="foot" color={brand.red}>{ApiError.message(help.error)}</T> : null}
             <Button kind="warm" title="Send" disabled={msg.trim().length < 10} loading={help.isPending} onPress={() => help.mutate()} />
+            <ComplaintAnswers />
           </>
         )}
       </Sheet>

@@ -18,6 +18,7 @@
     "seed": "tsx prisma/seed.ts",
     "seed:dev": "node -r @swc-node/register prisma/seed-dev.ts",
     "bots": "node -r @swc-node/register scripts/bots.ts",
+    "staff": "node -r @swc-node/register scripts/staff.ts",
     "e2e:audio": "node -r @swc-node/register scripts/audio-e2e.ts"
   },
   "prisma": {

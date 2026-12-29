@@ -22,6 +22,15 @@ variable "test_code" {
     error_message = "The test sign-in code must be exactly 6 digits."
   }
 }
+variable "admin_password" {
+  type      = string
+  default   = ""
+  sensitive = true
+  validation {
+    condition     = can(regex("^([A-Za-z0-9_-]{12,64})?$", var.admin_password))
+    error_message = "Use 12 to 64 letters, digits, - or _, or leave it empty."
+  }
+}
 variable "availability_domain_number" {
   type    = number
   default = 1
@@ -157,7 +166,7 @@ resource "oci_core_instance" "mila" {
     {
       user_data = base64encode(join("\n", [
         "#!/bin/bash",
-        "export HOME=/root MILA_TEST_CODE='${var.test_code}' MILA_REF='${var.git_ref}' MILA_DOMAIN='${var.domain}' MILA_GITHUB_TOKEN='${var.github_token}'",
+        "export HOME=/root MILA_TEST_CODE='${var.test_code}' MILA_REF='${var.git_ref}' MILA_DOMAIN='${var.domain}' MILA_GITHUB_TOKEN='${var.github_token}' MILA_ADMIN_PASSWORD='${var.admin_password}'",
         "base64 -d > /root/bootstrap.sh <<'MILA_EOF'",
         filebase64("${path.module}/bootstrap.sh"),
         "MILA_EOF",
@@ -180,6 +189,10 @@ locals {
 output "server_address" {
   description = "Paste this into the app build."
   value       = "https://api.${local.base}"
+}
+output "admin_website" {
+  description = "For moderators. User name admin, with the first password you chose."
+  value       = "https://api.${local.base}/admin/"
 }
 output "health_check" {
   description = "Shows ok when the server is ready, about 20 minutes after this finishes."

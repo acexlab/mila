@@ -137,8 +137,14 @@ export class LiveSessionsService {
       this.answers.publicProfiles([userId, other]),
     ]);
     const myIds = new Set(mine.map((m) => m.interestId));
+    // Both said yes, but they had already matched elsewhere (Discover, say): that match is the result, and it has
+    // another source. Only then, so a session never tells anyone who their anonymous partner is.
+    const bothYes = s.state === 'decided'
+      && ((s.participants.length === 2 && s.participants.every((x) => x.liked)) || (s.decisions.length === 2 && s.decisions.every((x) => x.decision === 'continue')));
     const match = s.state === 'decided' || s.state === 'ended' || s.state === 'active'
-      ? await this.prisma.match.findFirst({ where: { sourceRef: s.id, status: 'active' } })
+      ? await this.prisma.match.findFirst({
+        where: { status: 'active', ...(bothYes ? { userLo: s.userLo, userHi: s.userHi } : { sourceRef: s.id }) },
+      })
       : null;
     return {
       sessionId: s.id,

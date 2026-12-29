@@ -63,7 +63,7 @@ export default function RandomChat() {
   }, [d, id, qc]);
 
   if (!d) return <Loading />;
-  if ((d.state === 'ended' || d.state === 'failed') && !d.decisionDeadline && !d.matchId) {
+  if (['ended', 'decided', 'failed'].includes(d.state) && !d.decisionDeadline && !d.matchId) {
     return end.isSuccess
       ? <Ended title="You ended the chat" sub="Next time, tap Like before you go if you want to keep in touch." />
       : <Ended title="Chat ended" sub="They left the chat. Plenty more people to meet." />;
