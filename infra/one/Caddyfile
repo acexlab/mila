@@ -27,7 +27,7 @@
 		respond 404
 	}
 
-	@api path /v1/* /socket.io/*
+	@api path /v1/* /socket.io/* /admin /admin/*
 	handle @api {
 		reverse_proxy 127.0.0.1:3000 {
 			header_up X-Forwarded-For {client_ip}

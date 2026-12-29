@@ -1,6 +1,7 @@
 import { CanActivate, createParamDecorator, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { StaffAccount } from '@prisma/client';
+import type { StaffRole } from '@mila/shared';
+import type { StaffAccount, UserRole } from '@prisma/client';
 import type { Request } from 'express';
 import { AppError } from '../../common/errors';
 import { StaffService } from './staff.service';
@@ -20,8 +21,12 @@ export class ConsoleRequestGuard implements CanActivate {
   }
 }
 
-const ADMIN_ONLY = 'adminOnly';
-export const AdminOnly = () => SetMetadata(ADMIN_ONLY, true);
+const LOWEST_ROLE = 'lowestRole';
+const RANK: Record<UserRole, number> = { user: 0, moderator: 1, admin: 2, super_admin: 3 };
+export const atLeast = (s: Pick<StaffAccount, 'role'>, role: StaffRole) => RANK[s.role] >= RANK[role];
+/** Admins and super admins. */
+export const AdminOnly = () => SetMetadata(LOWEST_ROLE, 'admin');
+export const SuperAdminOnly = () => SetMetadata(LOWEST_ROLE, 'super_admin');
 
 @Injectable()
 export class StaffGuard implements CanActivate {
@@ -31,9 +36,8 @@ export class StaffGuard implements CanActivate {
     const token = staffToken(req);
     const staff = token ? await this.staff.session(token) : null;
     if (!staff) throw new AppError('UNAUTHENTICATED', 'Sign in again');
-    if (this.reflector.getAllAndOverride<boolean>(ADMIN_ONLY, [ctx.getHandler(), ctx.getClass()]) && staff.role !== 'admin') {
-      throw new AppError('FORBIDDEN', 'Only an admin can do this');
-    }
+    const needed = this.reflector.getAllAndOverride<StaffRole | undefined>(LOWEST_ROLE, [ctx.getHandler(), ctx.getClass()]);
+    if (needed && !atLeast(staff, needed)) throw new AppError('FORBIDDEN', needed === 'admin' ? 'Only an admin can do this' : 'Only a super admin can do this');
     req.staff = staff;
     return true;
   }

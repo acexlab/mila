@@ -5,6 +5,8 @@
  * TEST_LOGIN_CODE  the 6-digit code testers sign in with (the only thing that must be set by hand)
  * FIREBASE_WEB_CONFIG  optional: the firebaseConfig block of the Firebase web app. Real numbers then get a real SMS,
  *                  and the test code works for the fake people only (docs/guides/sms-sign-in.md)
+ * ADMIN_PASSWORD   optional: at least 12 characters. The first start with it makes the super admin `admin` for /admin/,
+ *                  who then chooses another password. It does nothing once there is any staff account
  * Railway fills in the rest. Elsewhere set PUBLIC_DOMAIN, MEDIA_HOST and MEDIA_PORT.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -48,6 +50,7 @@ const smsBroken = SMS && (/PRIVATE KEY|private_key/.test(env.FIREBASE_WEB_CONFIG
 const missing = [
   smsBroken,
   !/^\d{6}$/.test(env.TEST_LOGIN_CODE ?? '') && 'Add a variable named TEST_LOGIN_CODE with 6 digits of your choice.',
+  env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length < 12 && 'ADMIN_PASSWORD needs at least 12 characters.',
   !DOMAIN && 'Under Settings, Networking, tap Generate Domain.',
   !(MEDIA_HOST && MEDIA_PORT) && 'Under Settings, Networking, add a TCP Proxy for port 7881.',
 ].filter(Boolean);
@@ -94,7 +97,7 @@ const appEnv = {
   ...(SMS ? { FIREBASE_WEB_CONFIG: env.FIREBASE_WEB_CONFIG } : {}),
   STORAGE_DRIVER: 'local', LOCAL_STORAGE_DIR: `${DATA}/storage`, PUBLIC_API_URL: `https://${DOMAIN}`,
   LIVEKIT_URL: 'ws://127.0.0.1:7880', LIVEKIT_PUBLIC_URL: `wss://${DOMAIN}`, BOT_LIVEKIT_URL: 'ws://127.0.0.1:7880',
-  RUN_WORKERS_IN_API: 'true', SEED_USERS: '40', SEED_PHOTOS_DIR: '/srv/seed-photos', NODE_OPTIONS: '--max-old-space-size=220',
+  ADMIN_DIR: '/srv/admin', RUN_WORKERS_IN_API: 'true', SEED_USERS: '40', SEED_PHOTOS_DIR: '/srv/seed-photos', NODE_OPTIONS: '--max-old-space-size=220',
 };
 
 // ------------------------------------------------------------ processes
@@ -156,6 +159,7 @@ try {
   log('preparing the database and the fake people');
   await run('migrations', 'node', [createRequire(`${API_DIR}/package.json`).resolve('prisma/build/index.js'), 'migrate', 'deploy'], { childEnv: appEnv });
   await run('seed', 'node', ['dist/prisma/seed-dev.js'], { childEnv: appEnv });
+  if (env.ADMIN_PASSWORD) await run('first admin', 'node', ['dist/scripts/staff.js', 'first', 'admin'], { childEnv: { ...appEnv, RUN_WORKERS_IN_API: 'false', STAFF_PASSWORD: env.ADMIN_PASSWORD } });
 
   // Calls. LiveKit must listen on the port that phones see, so the proxy's inside port is forwarded to it.
   const address = async () => (isIP(MEDIA_HOST) ? MEDIA_HOST : (await lookup(MEDIA_HOST, { family: 4 })).address);

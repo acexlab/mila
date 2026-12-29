@@ -89,7 +89,7 @@ export class ExportService {
         profile: { include: { city: true } }, preferences: true, consents: true, sessions: true, ageChecks: true, dailyUsage: true, grievances: true,
         photos: { orderBy: { position: 'asc' } }, prompts: { include: { prompt: true }, orderBy: { position: 'asc' } },
         interests: { include: { interest: true } }, swipesMade: true, blocksMade: true, reportsMade: true,
-        photoChecks: { where: { submittedAt: { not: null } }, orderBy: { createdAt: 'asc' } }, matchAnswers: true, privateConsent: { include: { answers: true } },
+        photoChecks: { where: { submittedAt: { not: null } }, orderBy: { createdAt: 'asc' } }, matchAnswers: true, privateConsent: { include: { answers: true } }, membership: { include: { entries: { orderBy: { createdAt: 'asc' } } } },
       },
     });
     const mine = { OR: [{ userLo: userId }, { userHi: userId }] };
@@ -124,6 +124,10 @@ export class ExportService {
       preferences: u.preferences && {
         showGenders: u.preferences.showGenders, ageMin: u.preferences.ageMin, ageMax: u.preferences.ageMax, intents: u.preferences.intents,
         cities: u.preferences.cityIds.map((id) => cityName.get(id)), paused: u.preferences.paused,
+      },
+      premium: u.membership && {
+        endsAt: u.membership.endsAt, cancelledAt: u.membership.cancelledAt,
+        history: u.membership.entries.map((e) => ({ kind: e.kind, days: e.days, rupees: e.amountPaise === null ? null : e.amountPaise / 100, reference: e.reference, at: e.createdAt })),
       },
       photos: await Promise.all(
         u.photos.map(async (p) => ({

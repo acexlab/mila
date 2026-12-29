@@ -2,7 +2,8 @@ import type { AdminUserDto, StaffRole } from '@mila/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
-import { ACTIONS, CONTEXTS, Link, Page, Problem, REASONS, STATUS, Tag, useChange, WithReason, when } from './ui';
+import { PersonPremium } from './People';
+import { ACTIONS, CONTEXTS, isAdmin, Link, Page, Problem, REASONS, STATUS, Tag, useChange, WithReason, when } from './ui';
 
 export const StatusTag = ({ u }: { u: Pick<AdminUserDto, 'status' | 'liveRestricted'> }) => (
   <Tag tone={u.status === 'active' ? (u.liveRestricted ? 'warn' : 'good') : 'bad'}>{u.status === 'active' && u.liveRestricted ? 'Live turned off' : (STATUS[u.status] ?? u.status)}</Tag>
@@ -57,7 +58,7 @@ export function UserPage({ id, role }: { id: string; role: StaffRole }) {
         <section>
           <h2>Decide</h2>
           <div className="actions">
-            {u.status === 'banned' ? (role === 'admin' ? <WithReason label="Lift the ban" ask={ask} run={act('unban')} /> : <p className="muted">Only an admin can lift a ban.</p>) : (
+            {u.status === 'banned' ? (isAdmin(role) ? <WithReason label="Lift the ban" ask={ask} run={act('unban')} /> : <p className="muted">Only an admin can lift a ban.</p>) : (
               <>
                 {u.status === 'restricted' || u.liveRestricted ? <WithReason label="Lift restrictions" ask={ask} run={act('clear')} /> : null}
                 <WithReason label="Warn" ask={ask} run={act('warn')} />
@@ -69,7 +70,8 @@ export function UserPage({ id, role }: { id: string; role: StaffRole }) {
           </div>
         </section>
       )}
-      {role === 'admin' ? (
+      {isAdmin(role) ? <PersonPremium id={id} status={u.status} /> : null}
+      {isAdmin(role) ? (
         <section>
           <h2>Admin only</h2>
           <p className="muted">Both of these are written to the audit log.</p>
@@ -90,7 +92,7 @@ export function FindPage() {
     location.hash = `/users/${r.userId}`;
   });
   return (
-    <Page title="Find a person">
+    <Page title="Find a person" back={['people', 'People']}>
       <p>For people who write to us and can't open the app. Searches are written to the audit log.</p>
       <form className="reason" onSubmit={(e: FormEvent) => { e.preventDefault(); find.mutate(); }}>
         <label>Indian mobile number<input type="tel" value={d} onChange={(e) => setD(e.target.value)} placeholder="98470 12345" required /></label>

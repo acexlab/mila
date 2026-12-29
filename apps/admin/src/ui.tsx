@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import type { ReportReason } from '@mila/shared';
+import type { ReportReason, StaffRole } from '@mila/shared';
 
 export const REASONS: Record<ReportReason, string> = {
   harassment: 'Harassment', sexual_content: 'Sexual content', fake_or_scam: 'Fake profile or scam', underage: 'Seems under 18', hate: 'Hate speech', other: 'Something else',
@@ -9,11 +9,14 @@ export const CONTEXTS: Record<string, string> = { profile: 'Profile', discover: 
 export const ACTIONS: Record<string, string> = {
   warn: 'Warned', restrict_live: 'Live turned off', restrict_all: 'Account restricted', ban: 'Banned', unban: 'Ban lifted', remove_photo: 'Photo removed', clear: 'Restrictions lifted',
 };
-export const STATUS: Record<string, string> = { active: 'Active', restricted: 'Restricted', banned: 'Banned', deleted: 'Deleted', open: 'Open', in_review: 'Open', actioned: 'Acted on', dismissed: 'No violation' };
+export const STATUS: Record<string, string> = { active: 'Active', paused: 'Paused', restricted: 'Restricted', banned: 'Banned', deleted: 'Deleted', open: 'Open', in_review: 'Open', actioned: 'Acted on', dismissed: 'No violation' };
 export const CATEGORIES: Record<string, string> = { intimate_image: 'Intimate image', privacy: 'Privacy', safety: 'Safety', account: 'Account', other: 'Other' };
 
 const fmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export const when = (iso: string | null) => (iso ? fmt.format(new Date(iso)) : 'never');
+const dayFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+export const day = (iso: string | null) => (iso ? dayFmt.format(new Date(iso)) : '');
+export const isAdmin = (role: StaffRole) => role !== 'moderator';
 export function waited(iso: string) {
   const h = Math.floor((Date.now() - Date.parse(iso)) / 3600_000);
   return h < 1 ? 'under an hour' : h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`;

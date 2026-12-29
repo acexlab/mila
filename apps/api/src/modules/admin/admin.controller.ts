@@ -2,8 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Pu
 import type { StaffAccount } from '@prisma/client';
 import type { Request, Response } from 'express';
 import {
-  adminActionSchema, adminAppealSchema, adminConfigSchema, adminFindSchema, adminGrievanceSchema, adminLoginSchema, adminPhotoSchema, adminReasonSchema, adminResolveSchema, adminSelfieSchema, APP_CONFIG_DEFAULTS, SELFIE_POSES,
-  type AdminActionInput, type AdminLoginDto, type AdminLoginInput, type AdminResolveInput, type AdminSelfieDto, type AdminSelfieInput, type AdminSessionDto, type StaffRole,
+  adminActionSchema, adminAppealSchema, adminConfigSchema, adminFindSchema, adminGrievanceSchema, adminLoginSchema, adminPhotoSchema, adminPremiumSchema, adminReasonSchema, adminResolveSchema, adminSelfieSchema, adminStaffChangeSchema, adminStaffCreateSchema, adminUsersQuerySchema, APP_CONFIG_DEFAULTS, SELFIE_POSES,
+  type AdminActionInput, type AdminLoginDto, type AdminLoginInput, type AdminResolveInput, type AdminSelfieDto, type AdminSelfieInput, type AdminSessionDto, type AdminStaffChangeInput, type AdminStaffCreateInput, type AdminPremiumInput, type AdminUsersQuery, type StaffRole,
 } from '@mila/shared';
 import { z } from 'zod';
 import { AppError, notFound } from '../../common/errors';
@@ -17,7 +17,8 @@ import { AccountService } from '../account/account.service';
 import { PhotoCheckService } from '../photo-check/photo-check.service';
 import { AdminQueries } from './admin-queries.service';
 import { ModerationService } from './moderation.service';
-import { AdminOnly, ConsoleRequestGuard, CurrentStaff, STAFF_COOKIE, StaffGuard, staffToken } from './staff.guard';
+import { PremiumService } from './premium.service';
+import { AdminOnly, atLeast, ConsoleRequestGuard, CurrentStaff, STAFF_COOKIE, StaffGuard, staffToken, SuperAdminOnly } from './staff.guard';
 import { STAFF_SESSION_HOURS, StaffService } from './staff.service';
 
 const id = () => Param('id', new ParseUUIDPipe());
@@ -64,6 +65,8 @@ export class AdminController {
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
     private readonly photoCheck: PhotoCheckService,
+    private readonly premium: PremiumService,
+    private readonly staff: StaffService,
   ) {}
 
   @Get('session')
@@ -93,6 +96,63 @@ export class AdminController {
     return { ok: true };
   }
 
+  @Get('stats')
+  @AdminOnly()
+  stats() {
+    return this.q.stats();
+  }
+  @Get('cities')
+  @AdminOnly()
+  cities() {
+    return this.q.cities();
+  }
+
+  @Get('staff')
+  @SuperAdminOnly()
+  async staffList(@CurrentStaff() s: StaffAccount) {
+    return { items: await this.staff.list(s.id) };
+  }
+  @Post('staff')
+  @SuperAdminOnly()
+  invite(@CurrentStaff() s: StaffAccount, @Body(zbody(adminStaffCreateSchema)) b: AdminStaffCreateInput) {
+    return this.staff.invite(s, b);
+  }
+  @Post('staff/:id')
+  @HttpCode(200)
+  @SuperAdminOnly()
+  changeStaff(@CurrentStaff() s: StaffAccount, @id() staffId: string, @Body(zbody(adminStaffChangeSchema)) b: AdminStaffChangeInput) {
+    return this.staff.change(s, staffId, b);
+  }
+
+  @Get('users')
+  @AdminOnly()
+  async users(@CurrentStaff() s: StaffAccount, @Query(zbody(adminUsersQuerySchema)) f: AdminUsersQuery) {
+    const r = await this.q.users(f);
+    // The log can't be cleaned, so it says that a name was searched, not which one.
+    const { q, cursor: from, ...filters } = f;
+    if (!from) await this.audit.record({ actorId: s.id, action: 'admin.users_listed', meta: { ...(q ? { name: true } : {}), ...filters } });
+    return r;
+  }
+  @Get('users/:id/premium')
+  @AdminOnly()
+  premiumOf(@id() userId: string) {
+    return this.premium.get(userId);
+  }
+  @Post('users/:id/premium')
+  @HttpCode(200)
+  @AdminOnly()
+  async givePremium(@CurrentStaff() s: StaffAccount, @id() userId: string, @Body(zbody(adminPremiumSchema)) b: AdminPremiumInput) {
+    await this.premium.give(s.id, userId, b);
+    return { ok: true };
+  }
+  @Post('users/:id/premium/cancel')
+  @HttpCode(200)
+  @AdminOnly()
+  async cancelPremium(@CurrentStaff() s: StaffAccount, @id() userId: string, @Body(zbody(adminReasonSchema)) b: { reason: string }) {
+    await this.premium.cancel(s.id, userId, b.reason);
+    return { ok: true };
+  }
+
   @Post('users/find')
   @HttpCode(200)
   @AdminOnly()
@@ -111,7 +171,7 @@ export class AdminController {
   @Post('users/:id/actions')
   @HttpCode(200)
   async act(@CurrentStaff() s: StaffAccount, @id() userId: string, @Body(zbody(adminActionSchema)) b: AdminActionInput) {
-    if (b.action === 'unban' && s.role !== 'admin') throw new AppError('FORBIDDEN', 'Only an admin can do this');
+    if (b.action === 'unban' && !atLeast(s, 'admin')) throw new AppError('FORBIDDEN', 'Only an admin can do this');
     await this.mod.act(s.id, userId, b);
     return { ok: true };
   }

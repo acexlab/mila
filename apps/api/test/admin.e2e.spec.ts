@@ -4,9 +4,8 @@ import { newId } from '../src/common/ids';
 import { totpCode } from '../src/modules/admin/totp';
 import { ModerationService } from '../src/modules/admin/moderation.service';
 import { StaffService } from '../src/modules/admin/staff.service';
+import { makeStaff, STAFF_HEADER as H } from './staff-helper';
 import { createApp, makeUser, resetDb, type Ctx } from './helpers';
-
-const H = { 'X-Mila-Admin': '1' };
 
 describe('S04 admin console', () => {
   let ctx: Ctx;
@@ -16,17 +15,7 @@ describe('S04 admin console', () => {
   afterAll(async () => ctx.app.close());
   beforeEach(async () => resetDb(ctx));
 
-  /** Creates a staff account and walks through the first sign-in, like a person would. */
-  async function staff(role: 'moderator' | 'admin' = 'moderator', username: string = role) {
-    await ctx.app.get(StaffService).create({ username, role, password: 'first-password-123' });
-    const enroll = await ctx.http.post('/v1/admin/login').set(H).send({ username, password: 'first-password-123' }).expect(200);
-    expect(enroll.body).toMatchObject({ step: 'enroll', secret: expect.stringMatching(/^[A-Z2-7]{32}$/) });
-    const secret = enroll.body.secret as string;
-    const r = await ctx.http.post('/v1/admin/login').set(H).send({ username, password: 'first-password-123', code: totpCode(secret), newPassword: 'my-own-long-password' }).expect(200);
-    const raw = r.headers['set-cookie']![0]!;
-    const row = await ctx.prisma.staffAccount.findUniqueOrThrow({ where: { username } });
-    return { id: row.id, secret, raw, auth: { ...H, Cookie: raw.split(';')[0]! } };
-  }
+  const staff = (role: 'moderator' | 'admin' = 'moderator', username: string = role) => makeStaff(ctx, role, username);
   const report = (from: { auth: { Authorization: string } }, about: string, reason = 'harassment') =>
     ctx.http.post('/v1/reports').set(from.auth).send({ userId: about, context: 'profile', reason, details: 'was rude' }).expect(201);
 
