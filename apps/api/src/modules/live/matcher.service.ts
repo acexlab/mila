@@ -70,14 +70,17 @@ export class MatcherService {
     if (waiting.length < 2) return 0;
 
     const wids = waiting.map((t) => t.userId);
-    const [blocks, reports] = await Promise.all([
+    const [blocks, reports, matches] = await Promise.all([
       this.prisma.block.findMany({ where: { blockerId: { in: wids }, blockedId: { in: wids } }, select: { blockerId: true, blockedId: true } }),
       this.prisma.report.findMany({ where: { reporterId: { in: wids }, reportedId: { in: wids } }, select: { reporterId: true, reportedId: true } }),
+      // Live is for meeting someone new: people who already have a match can talk there.
+      this.prisma.match.findMany({ where: { status: 'active', userLo: { in: wids }, userHi: { in: wids } }, select: { userLo: true, userHi: true } }),
     ]);
     const banned = new Set<string>();
     const k = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
     blocks.forEach((b) => banned.add(k(b.blockerId, b.blockedId)));
     reports.forEach((r) => banned.add(k(r.reporterId, r.reportedId)));
+    matches.forEach((m) => banned.add(k(m.userLo, m.userHi)));
     const rp = this.redis.client.pipeline();
     wids.forEach((id) => rp.smembers(recentKey(id)));
     const recent = ((await rp.exec()) ?? []).map((r) => new Set((r?.[1] ?? []) as string[]));
